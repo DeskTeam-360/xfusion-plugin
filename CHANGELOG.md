@@ -63,7 +63,7 @@ schema check, and optionally `WP_SSO_SECRET` = `XFUSION_SSO_SECRET` for "Open in
 ### Fixed (later)
 - The administrator warning bar no longer covers the end of the page or other bottom-fixed bars (the page gets room for it; those bars are lifted by its height).
 
-- The administrator warning bar is left out on a company subdomain (the address already names the company); `xfusion_warn_admin_on_company_host` turns it back on there.
+- The WordPress admin bar is hidden on a company subdomain (`xfusion_show_admin_bar_on_company_host` turns it back on there).
 
 ### Added (later)
 - Settings → FUSION System Version: the version of the whole system (not the plugin), set by hand, with the date of the last change kept

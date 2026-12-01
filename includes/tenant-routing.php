@@ -433,3 +433,17 @@ add_filter('upload_dir', function ($dirs) {
 
     return $dirs;
 }, 20, 1);
+
+/**
+ * No WordPress admin bar (the black bar at the top) on a company's subdomain: visitors and company
+ * people should see the company's site, not WordPress tooling. Administrators still have it on the
+ * main domain. Show it on subdomains too with add_filter('xfusion_show_admin_bar_on_company_host', '__return_true').
+ */
+add_filter('show_admin_bar', static function ($show) {
+    if (function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host()
+        && ! apply_filters('xfusion_show_admin_bar_on_company_host', false)) {
+        return false;
+    }
+
+    return $show;
+}, 99);

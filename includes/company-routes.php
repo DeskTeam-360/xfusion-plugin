@@ -341,12 +341,6 @@ add_action('wp_footer', function (): void {
     if (! is_user_logged_in() || ! current_user_can('manage_options')) {
         return;
     }
-    // On a company's own subdomain the address already says which company this is, so the bar is left out.
-    // Show it there too with add_filter('xfusion_warn_admin_on_company_host', '__return_true').
-    if (function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host()
-        && ! apply_filters('xfusion_warn_admin_on_company_host', false)) {
-        return;
-    }
     $company = xfusion_admin_viewed_company();
     if ($company === null || xfusion_user_belongs_to_company(get_current_user_id(), $company['id'])) {
         return;
