@@ -48,6 +48,16 @@ schema check, and optionally `WP_SSO_SECRET` = `XFUSION_SSO_SECRET` for "Open in
 - ARP Step 5: Executive Owners were blanked when saving without touching the form; a lone or comma-separated owner id loads again.
 - Module tables keep their bottom border on the last row.
 - Removed leftover debugging from the ARP AI review (`arp-ai-review-service.php`, commit `e8edc5e`).
+- `get_company_info`: no undefined `$limit` for pages outside the course list; the answer for a course-list page no longer warns about a missing `company_url`.
+
+### Changed (no behaviour change)
+- `xfusion_plugin.php` is now only the header, the constants and the loader. Its contents moved to `includes/`:
+  `company-detect.php` (page script), `company-info.php` (the `get_company_info` AJAX call, split into small functions),
+  `password-hashing.php`, `search-homepage.php`, `leadership-checkbox-shortcode.php`.
+  `get_company_info` was checked against the old version over ~466,000 generated cases (course-list or not, signed in or out,
+  roles, access, tags, entries, progress links) with identical answers.
+- XML-RPC is switched off (`security-hardening.php`; turn back on with the `xfusion_disable_xmlrpc` filter).
+- FUSION Overview shows form submissions whose course progress could not be recorded.
 
 ## Turning on company subdomains
 
