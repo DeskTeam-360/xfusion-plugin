@@ -154,10 +154,69 @@ function xfusion_post_next_course_api(int $entry_id): void
     // WordPress never reached Laravel (error / non-200) versus Laravel ran but found no topic.
     if (is_wp_error($response)) {
         error_log('[xfusion] next-course entry ' . $entry_id . ' failed: ' . $response->get_error_message());
-    } else {
-        $code = (int) wp_remote_retrieve_response_code($response);
-        if ($code !== 200) {
-            error_log('[xfusion] next-course entry ' . $entry_id . ' answered HTTP ' . $code . ': ' . substr((string) wp_remote_retrieve_body($response), 0, 300));
-        }
+        xfusion_next_course_record($entry_id, false, 0, '', $response->get_error_message());
+
+        return;
     }
+
+    $code = (int) wp_remote_retrieve_response_code($response);
+    $body = (string) wp_remote_retrieve_body($response);
+    if ($code !== 200) {
+        error_log('[xfusion] next-course entry ' . $entry_id . ' answered HTTP ' . $code . ': ' . substr($body, 0, 300));
+    }
+
+    $json = json_decode($body, true);
+    $message = is_array($json) && isset($json['message']) ? (string) $json['message'] : substr(wp_strip_all_tags($body), 0, 200);
+    $ok = $code === 200 && is_array($json) && ($json['status'] ?? '') === 'success';
+    xfusion_next_course_record($entry_id, $ok, $code, is_array($json) ? (string) ($json['topic'] ?? '') : '', $message);
+}
+
+const XFUSION_NEXT_COURSE_LOG_OPTION = 'xfusion_next_course_log';
+const XFUSION_NEXT_COURSE_LOG_MAX = 100;
+
+/**
+ * Remember how the last next-course calls went (newest first, 100 kept), so the FUSION Overview can
+ * list the form submissions whose progress was not recorded. A new call for the same entry replaces
+ * the older line, so a retry that works clears the problem.
+ */
+function xfusion_next_course_record(int $entry_id, bool $ok, int $http, string $topic, string $message): void
+{
+    global $wpdb;
+    $entry = $wpdb->get_row(
+        $wpdb->prepare("SELECT created_by, form_id FROM {$wpdb->prefix}gf_entry WHERE id = %d", $entry_id),
+        ARRAY_A
+    );
+
+    $log = get_option(XFUSION_NEXT_COURSE_LOG_OPTION, []);
+    $log = is_array($log) ? $log : [];
+    $log = array_values(array_filter($log, static fn ($row) => (int) ($row['entry_id'] ?? 0) !== $entry_id));
+    array_unshift($log, [
+        'entry_id' => $entry_id,
+        'user_id' => (int) ($entry['created_by'] ?? 0),
+        'form_id' => (int) ($entry['form_id'] ?? 0),
+        'time' => time(),
+        'ok' => $ok,
+        'http' => $http,
+        'topic' => $topic,
+        'message' => mb_substr($message, 0, 200),
+    ]);
+
+    // autoload off: this is read only on the overview page.
+    update_option(XFUSION_NEXT_COURSE_LOG_OPTION, array_slice($log, 0, XFUSION_NEXT_COURSE_LOG_MAX), false);
+}
+
+/**
+ * Calls from the kept log that need a look: those that failed (WordPress could not reach Laravel, or
+ * Laravel answered with an error), and those that worked but found no topic for the form (progress
+ * for that submission could not be recorded).
+ *
+ * @return list<array<string, mixed>>
+ */
+function xfusion_next_course_problems(): array
+{
+    $log = get_option(XFUSION_NEXT_COURSE_LOG_OPTION, []);
+
+    return is_array($log)
+        ? array_values(array_filter($log, static fn ($row) => empty($row['ok']) || ($row['topic'] ?? '') === 'topic_missing'))
+        : [];
 }

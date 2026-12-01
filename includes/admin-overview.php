@@ -163,6 +163,49 @@ add_action('wp_ajax_xfusion_overview_section', function (): void {
     wp_send_json_success(['html' => $html]);
 });
 
+/**
+ * Form submissions whose progress could not be recorded: WordPress could not reach Laravel, Laravel
+ * answered with an error, or the form sits on a topic page that could not be matched. Empty (nothing
+ * shown) when every recent call went well. Source: xfusion_next_course_problems().
+ */
+function xfusion_admin_overview_next_course_html(): string
+{
+    if (! function_exists('xfusion_next_course_problems')) {
+        return '';
+    }
+    $problems = xfusion_next_course_problems();
+    if ($problems === []) {
+        return '';
+    }
+
+    global $wpdb;
+    $shown = array_slice($problems, 0, 10);
+    $html = '<div class="xf-ov-section" style="border-color:#fde68a;background:#fffbeb">';
+    $html .= '<h3>Progress not recorded <span class="xf-ov-count">' . count($problems) . '</span></h3>';
+    $html .= '<p class="xf-ov-muted">These form submissions did not update the person\'s course progress. '
+        . 'Open the user\'s course in the Laravel admin and press Refresh Progress to fix one; it is removed here after a later submission works.</p>';
+    $html .= '<table><thead><tr><th>When</th><th>Person</th><th>Form</th><th>What happened</th></tr></thead><tbody>';
+    foreach ($shown as $row) {
+        $user = (int) ($row['user_id'] ?? 0) ? get_userdata((int) $row['user_id']) : false;
+        $who = $user ? $user->display_name : ((int) ($row['user_id'] ?? 0) ? 'user #' . (int) $row['user_id'] : 'unknown');
+        $reason = ($row['topic'] ?? '') === 'topic_missing' && ! empty($row['ok'])
+            ? 'The form is on a topic page that could not be matched (topic or its lesson/course is missing).'
+            : trim(($row['http'] ? 'HTTP ' . (int) $row['http'] . ': ' : 'No answer: ') . (string) ($row['message'] ?? ''));
+        $html .= '<tr>'
+            . '<td>' . esc_html(human_time_diff((int) ($row['time'] ?? time())) . ' ago') . '</td>'
+            . '<td>' . esc_html($who) . '</td>'
+            . '<td>#' . (int) ($row['form_id'] ?? 0) . ' (entry ' . (int) ($row['entry_id'] ?? 0) . ')</td>'
+            . '<td>' . esc_html($reason) . '</td>'
+            . '</tr>';
+    }
+    $html .= '</tbody></table>';
+    if (count($problems) > count($shown)) {
+        $html .= '<p class="xf-ov-muted">Showing the latest ' . count($shown) . ' of ' . count($problems) . '.</p>';
+    }
+
+    return $html . '</div>';
+}
+
 function xfusion_admin_overview_html(): string
 {
     global $wpdb;
@@ -213,6 +256,8 @@ function xfusion_admin_overview_html(): string
     }
     echo '<div class="xf-ov-header"><h1>FUSION OVERVIEW</h1><p>Every company in one place. IRR and 1-on-1 open read-only; raw 1-on-1 preparation stays private.</p></div>';
     echo '<div class="xf-ov-body">';
+
+    echo xfusion_admin_overview_next_course_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside.
 
     echo '<select id="xf-ov-select"><option value="0">All companies (summary)</option>';
     foreach ($companies as $c) {
