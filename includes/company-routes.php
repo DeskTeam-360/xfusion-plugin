@@ -353,6 +353,21 @@ add_action('wp_footer', function (): void {
         . '⚠ You are signed in as a WordPress administrator and viewing <strong>' . esc_html($name) . '</strong>, '
         . 'which is not your company. Anything you change here is saved to that company.'
         . '</div>' . "\n";
+
+    // The bar is fixed at the bottom, so it used to sit on top of the end of the page and on top of
+    // other bars fixed to the bottom (wizard buttons, cookie notices). Give the page room for it and
+    // lift those bars by its height (it can wrap to two lines on a phone, so this re-runs on resize).
+    echo '<script>(function(){var b=document.getElementById("xf-admin-company-warning");if(!b){return;}'
+        . 'function fit(){var h=b.offsetHeight;document.body.style.paddingBottom=h+"px";'
+        . 'document.querySelectorAll("body *").forEach(function(el){'
+        . 'if(el===b||b.contains(el)){return;}'
+        . 'var s=getComputedStyle(el);if(s.position!=="fixed"){return;}'
+        . 'var r=el.getBoundingClientRect();'
+        . 'if(el.dataset.xfBottom===undefined){'
+        . 'if(r.height===0||r.height>window.innerHeight*0.5||Math.abs(r.bottom-window.innerHeight)>2){return;}'
+        . 'el.dataset.xfBottom=String(parseFloat(s.bottom)||0);}'
+        . 'el.style.bottom=(parseFloat(el.dataset.xfBottom)+h)+"px";});}'
+        . 'fit();window.addEventListener("load",fit);window.addEventListener("resize",fit);})();</script>' . "\n";
 });
 
 /** Lets the wizard pickers narrow their list to the company in the URL. */

@@ -60,6 +60,9 @@ schema check, and optionally `WP_SSO_SECRET` = `XFUSION_SSO_SECRET` for "Open in
 - FUSION Overview shows form submissions whose course progress could not be recorded.
 - The plugin reports its version into `wp_options` (`plugin-version-report.php`), so the Admin > System check page in Laravel can compare it with the version it expects.
 
+### Fixed (later)
+- The administrator warning bar no longer covers the end of the page or other bottom-fixed bars (the page gets room for it; those bars are lifted by its height).
+
 ### Added (later)
 - Settings → FUSION System Version: the version of the whole system (not the plugin), set by hand, with the date of the last change kept
   automatically; `[xfusion_system_version]` (`prefix="v"`, `date="1"`) shows it in Elementor or anywhere. Laravel's System check shows the same number.
