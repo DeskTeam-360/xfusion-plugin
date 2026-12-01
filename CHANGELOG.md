@@ -61,8 +61,8 @@ schema check, and optionally `WP_SSO_SECRET` = `XFUSION_SSO_SECRET` for "Open in
 - The plugin reports its version into `wp_options` (`plugin-version-report.php`), so the Admin > System check page in Laravel can compare it with the version it expects.
 
 ### Added (later)
-- Settings → FUSION Version: a display label for the version, and the `[xfusion_version]` shortcode (`prefix="v"`, `source="plugin"`) to show it in
-  Elementor or anywhere. The real plugin version stays in `xfusion_plugin.php`.
+- Settings → FUSION System Version: the version of the whole system (not the plugin), set by hand, with the date of the last change kept
+  automatically; `[xfusion_system_version]` (`prefix="v"`, `date="1"`) shows it in Elementor or anywhere. Laravel's System check shows the same number.
 
 ## Turning on company subdomains
 
