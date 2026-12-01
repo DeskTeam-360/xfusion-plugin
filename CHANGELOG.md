@@ -58,6 +58,7 @@ schema check, and optionally `WP_SSO_SECRET` = `XFUSION_SSO_SECRET` for "Open in
   roles, access, tags, entries, progress links) with identical answers.
 - XML-RPC is switched off (`security-hardening.php`; turn back on with the `xfusion_disable_xmlrpc` filter).
 - FUSION Overview shows form submissions whose course progress could not be recorded.
+- The plugin reports its version into `wp_options` (`plugin-version-report.php`), so the Admin > System check page in Laravel can compare it with the version it expects.
 
 ## Turning on company subdomains
 
