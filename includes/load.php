@@ -60,6 +60,7 @@ $xfusion_include_files = [
     'um-profile-courses-tool-list.php',
     'um-profile-courses.php',
     // Moved out of xfusion_plugin.php (it only defines the constants and loads this list now).
+    'entry-company-stamp.php',
     'plugin-version-report.php',
     'system-version.php',
     'company-detect.php',
