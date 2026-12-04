@@ -5,7 +5,7 @@
  *
  * Why: a person can move to another company. Their entries stay where they were made: the old company
  * keeps counting them, the new company does not see them. Laravel's company reports read this stamp;
- * entries from before it existed are placed by the membership history (wp_company_memberships).
+ * entries from before it existed are placed by the membership history (wp_xfusion_company_memberships).
  * Nothing about the entry itself changes, and nothing is ever moved or deleted.
  *
  * @package XFusion
