@@ -60,6 +60,8 @@ function xfusion_um_profile_course_list_html(int $user_id): string
             $link_child = $c_list[0]->url;
 
             try {
+                // Only the entries of the company the person is in now (someone who moved starts afresh).
+                $xf_scope = function_exists('xfusion_entry_current_company_sql') ? xfusion_entry_current_company_sql("{$wpdb->prefix}gf_entry", (int) $user_id) : '1=1';
                 $subquery = $wpdb->prepare(
                     "
                             SELECT created_by, MAX(date_created) as max_date
@@ -69,17 +71,18 @@ function xfusion_um_profile_course_list_html(int $user_id): string
                         ",
                     $form_id
                 );
+                $subquery = str_replace('WHERE form_id', 'WHERE ' . $xf_scope . ' AND form_id', $subquery);
 
                 $query = $wpdb->prepare(
                     "
                             SELECT id, created_by, date_created
                             FROM {$wpdb->prefix}gf_entry
                             WHERE form_id = %d AND created_by = %d AND created_by IS NOT NULL AND status ='active'
-                            AND (created_by, date_created) IN ($subquery)
+                            AND (created_by, date_created) IN (" . str_replace('%', '%%', $subquery) . ")
                         ",
                     $form_id,
                     $user_id
-                );
+                ) . ' AND ' . $xf_scope;
 
                 $entry_id = $wpdb->get_var($query);
             } catch (Exception $e) {

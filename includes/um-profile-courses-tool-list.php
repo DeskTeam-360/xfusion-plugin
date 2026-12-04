@@ -60,7 +60,7 @@ function xfusion_um_profile_tool_list_html(int $user_id): string
                         ",
                     $form_id,
                     $user_id
-                );
+                ) . ' AND ' . (function_exists('xfusion_entry_current_company_sql') ? xfusion_entry_current_company_sql("{$wpdb->prefix}gf_entry", (int) $user_id) : '1=1');
                 $entry_ids = $wpdb->get_results($query);
             } catch (Exception $e) {
                 $entry_ids = [];

@@ -66,6 +66,7 @@ schema check, and optionally `WP_SSO_SECRET` = `XFUSION_SSO_SECRET` for "Open in
 - The WordPress admin bar is hidden on a company subdomain (`xfusion_show_admin_bar_on_company_host` turns it back on there).
 
 ### Added (later)
+- A person who moves to another company starts afresh there: the form page, the gauges and AI insights, the profile course/tool lists and the 1-on-1 evidence read only the entries of the company they are in now (`xfusion_entry_current_company_sql()` in `entry-company-stamp.php`). Their old entries stay with the old company. Laravel swaps their LearnDash progress per company on the move.
 - Every new Gravity Forms entry is stamped with its author's company (entry meta `xfusion_company_id`, `entry-company-stamp.php`), so a person who moves to another company leaves their entries with the old one. Needs `database/sql/wp_xfusion_company_memberships.sql` on the Laravel side.
 - Settings → FUSION System Version: the version of the whole system (not the plugin), set by hand, with the date of the last change kept
   automatically; `[xfusion_system_version]` (`prefix="v"`, `date="1"`) shows it in Elementor or anywhere. Laravel's System check shows the same number.

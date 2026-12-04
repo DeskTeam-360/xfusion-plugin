@@ -135,13 +135,15 @@ function xfoo_wizard_evidence_recent_submissions(int $userId, bool $tools, int $
         return [];
     }
 
+    // Only what the employee did in their current company (not in a company they came from).
+    $xfScope = function_exists('xfusion_entry_current_company_sql') ? xfusion_entry_current_company_sql('e', (int) $userId) : '1=1';
     $sql = "
         SELECT e.id AS entry_id, e.date_created, e.source_url, cl.page_title, cl.url
         FROM {$wpdb->prefix}gf_entry e
         INNER JOIN {$wpdb->prefix}course_lists cl ON cl.wp_gf_form_id = e.form_id
         INNER JOIN {$wpdb->prefix}course_group_details cgd ON cgd.course_list_id = cl.id
         INNER JOIN {$wpdb->prefix}course_groups cg ON cg.id = cgd.course_group_id AND cg.tools = %d
-        WHERE e.created_by = %d AND e.status = 'active'
+        WHERE e.created_by = %d AND e.status = 'active' AND {$xfScope}
         ORDER BY e.date_created DESC
         LIMIT %d
     ";

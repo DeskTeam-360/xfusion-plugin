@@ -268,11 +268,13 @@ function xfusion_csg_latest_entry_id(int $form_id, int $user_id, ?array $period 
     }
 
     $t = $wpdb->prefix . 'gf_entry';
+    // Only the entries of the company the person is in now (someone who moved starts afresh).
+    $scope = function_exists('xfusion_entry_current_company_sql') ? xfusion_entry_current_company_sql($t, $user_id) : '1=1';
     if ($period !== null && isset($period['start'], $period['end'])) {
         $id = $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT id FROM {$t} WHERE form_id = %d AND created_by = %d AND status IN ('active','Active','ACTIVE')
-                 AND date_created >= %s AND date_created < %s ORDER BY id DESC LIMIT 1",
+                 AND date_created >= %s AND date_created < %s AND {$scope} ORDER BY id DESC LIMIT 1",
                 $form_id,
                 $user_id,
                 $period['start'],
@@ -285,7 +287,7 @@ function xfusion_csg_latest_entry_id(int $form_id, int $user_id, ?array $period 
 
     $id = $wpdb->get_var(
         $wpdb->prepare(
-            "SELECT id FROM {$t} WHERE form_id = %d AND created_by = %d AND status IN ('active','Active','ACTIVE') ORDER BY id DESC LIMIT 1",
+            "SELECT id FROM {$t} WHERE form_id = %d AND created_by = %d AND status IN ('active','Active','ACTIVE') AND {$scope} ORDER BY id DESC LIMIT 1",
             $form_id,
             $user_id
         )

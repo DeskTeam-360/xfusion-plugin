@@ -199,12 +199,15 @@ function xfusion_company_info_course_page(object $limit, string $url, int $userI
     }
 
     // The person's own entry for this form: show it again, or let the page pre-fill it.
+    // Only an entry made in the company the person is in now counts as "done": someone who moved
+    // company can fill the form again there (their old entry stays with the old company).
+    $scope = function_exists('xfusion_entry_current_company_sql') ? xfusion_entry_current_company_sql('wp_gf_entry', $userId) : '1=1';
     $entry = $wpdb->get_row($wpdb->prepare(
         'SELECT id, form_id FROM wp_gf_entry WHERE form_id = %d AND created_by = %d AND status = %s',
         $formId,
         $userId,
         'active'
-    ));
+    ) . ' AND ' . $scope);
     if ($entry !== null) {
         $param = isset($_POST['param']) ? (string) $_POST['param'] : null;
         $opened = $param !== null && strpos($param, (string) $entry->id) !== false;
