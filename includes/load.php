@@ -68,6 +68,7 @@ $xfusion_include_files = [
     'password-hashing.php',
     'search-homepage.php',
     'leadership-checkbox-shortcode.php',
+    'fusion-dashboards/dashboards.php',
 ];
 
 foreach ($xfusion_include_files as $xfusion_file) {
