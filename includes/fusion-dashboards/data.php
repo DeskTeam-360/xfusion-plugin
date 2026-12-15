@@ -181,7 +181,7 @@ function xfd_qbr_decisions(int $companyId, array $period): array
     $p = $wpdb->prefix . 'fusion_';
 
     return xfd_rows($wpdb->prepare(
-        "SELECT d.decision, d.owner_name, d.impact_area, d.next_step, d.target_date
+        "SELECT d.qbr_id, d.decision, d.owner_name, d.impact_area, d.next_step, d.target_date
          FROM {$p}qbr_decisions d
          JOIN {$p}qbrs q ON q.id = d.qbr_id
          WHERE q.company_id = %d AND q.year = %d AND q.quarter = %d AND q.status <> 'archived'

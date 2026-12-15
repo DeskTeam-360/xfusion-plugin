@@ -2,9 +2,9 @@
 /**
  * [fusion_executive_dashboard] and [fusion_leadership_dashboard].
  *
- * Phase 1: everything shown is read from what the system already records. The AI sections of the
- * mockups (readiness narrative, risks, opportunities, assumptions, learning) are phase 2 and are
- * announced as such, never filled with sample text.
+ * Everything shown is read from what the system already records: counts and statuses, plus the AI
+ * syntheses already stored by the QBR and 1-on-1 wizards (see intelligence.php). Nothing is
+ * generated on page load and no sample text is shown.
  *
  * Who sees what:
  *   - Executive: WordPress administrators, and people whose user_role is Company Admin or Super Admin,
@@ -18,6 +18,7 @@
 defined('ABSPATH') || exit;
 
 require_once __DIR__ . '/data.php';
+require_once __DIR__ . '/intelligence.php';
 
 /**
  * @return array{error:string}|array{user:int,admin:bool,executive:bool,company:int,company_name:string,period:array}
@@ -179,17 +180,6 @@ function xfd_capabilities_card(array $caps, array $period): string
     return $html . '</section>';
 }
 
-function xfd_phase_two_card(string $title, array $items): string
-{
-    $html = '<section class="xfd-card xfd-soon"><h2>' . esc_html($title) . ' <span class="xfd-pill">Coming next</span></h2>'
-        . '<p class="xfd-muted">These sections will be generated from ARP, QBR and 1-on-1 evidence by the intelligence layer (phase 2).</p><div class="xfd-chips">';
-    foreach ($items as $item) {
-        $html .= '<span>' . esc_html($item) . '</span>';
-    }
-
-    return $html . '</div></section>';
-}
-
 /** @return array{done:int,total:int} */
 function xfd_completion(array $commitments): array
 {
@@ -258,13 +248,12 @@ function xfd_executive_shortcode(): string
         ]);
         $html .= '<div class="xfd-decision"><b>' . esc_html((string) $d['decision']) . '</b>'
             . (trim((string) $d['next_step']) !== '' ? '<small>Next: ' . esc_html((string) $d['next_step']) . '</small>' : '')
-            . ($meta !== [] ? '<small>' . esc_html(implode(' · ', $meta)) . '</small>' : '') . '</div>';
+            . ($meta !== [] ? '<small>' . esc_html(implode(' · ', $meta)) . '</small>' : '')
+            . '<small>' . xfd_source_tag($period['label'] . ' QBR', xfd_source_url('fusion_qbr_wizard', ['qbr_id' => (int) $d['qbr_id']])) . '</small></div>';
     }
     $html .= '</section></div>';
 
-    $html .= xfd_phase_two_card('Organizational intelligence', [
-        'Readiness summary', 'How understanding changed', 'Risks & watch areas', 'Strategic opportunities', 'Assumptions & intelligence changes',
-    ]);
+    $html .= xfd_executive_intelligence($company, $period, $arp);
 
     return $html . '</div>';
 }
@@ -402,9 +391,7 @@ function xfd_leadership_shortcode(): string
 
     $html .= '<div class="xfd-grid2">' . xfd_priorities_card($arp) . xfd_capabilities_card(xfd_capabilities($company, $period), $period) . '</div>';
 
-    $html .= xfd_phase_two_card('Leadership intelligence', [
-        'Current group understanding', 'Emerging patterns & tensions', 'Development intelligence', 'Recent organizational learning', 'Recommended leadership attention',
-    ]);
+    $html .= xfd_leadership_intelligence($company, $leader, $period, $showTitles);
 
     return $html . '</div>';
 }
@@ -470,9 +457,11 @@ function xfd_styles(): string
 .xfd .xfd-table th{font-size:11px;text-transform:uppercase;color:var(--muted);border-top:0}
 .xfd .xfd-scroll{max-height:390px;overflow-y:auto}
 .xfd .xfd-commit{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #e4e9ef}
-.xfd .xfd-soon{background:#fbfcfd;border-style:dashed}
-.xfd .xfd-chips{display:flex;gap:8px;flex-wrap:wrap}
-.xfd .xfd-chips span{border:1px solid #d8dfe5;border-radius:15px;padding:6px 11px;background:#fff;font-size:11px;color:#5f6b78}
+.xfd .xfd-insight{padding:11px 0;border-top:1px solid #e4e9ef}
+.xfd .xfd-insight p{margin:0 0 5px;font-size:13px;color:#243a5e}
+.xfd .xfd-src{display:inline-block;font-size:11px;font-weight:700;color:var(--green2);text-decoration:none}
+.xfd a.xfd-src:hover{text-decoration:underline}
+.xfd .xfd-more summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--navy);padding-top:8px}
 @media(max-width:1000px){.xfd .xfd-grid2,.xfd .xfd-attention{grid-template-columns:1fr}.xfd .xfd-metrics{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.xfd .xfd-quarters{grid-template-columns:1fr}.xfd .xfd-cap{grid-template-columns:1fr auto}}
 </style>

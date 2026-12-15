@@ -4,6 +4,13 @@ Version lives in `xfusion_plugin.php` (header + `XFUSION_PLUGIN_VERSION`). Bump 
 and add an entry here. Production runs the commit tagged for the version shown under
 *Tools → FUSION Schema Check*.
 
+## 1.4.0
+
+- New `[fusion_executive_dashboard]` and `[fusion_leadership_dashboard]` shortcodes (`includes/fusion-dashboards/`).
+- Figures come from ARP, QBR, 1-on-1 and course scoring data of the viewer's organization, per quarter.
+- Intelligence sections show the AI syntheses already stored by the QBR and 1-on-1 wizards, each with a link to its source record.
+- No schema changes.
+
 ## 1.3.0 — not yet on production (1.2.0 is live, commit `6e80cce`)
 
 Needs on the Laravel side: companies `slug` column (`database/sql/wp_companies_add_slug.sql`, then
