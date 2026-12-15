@@ -20,6 +20,49 @@ defined('ABSPATH') || exit;
 require_once __DIR__ . '/data.php';
 require_once __DIR__ . '/intelligence.php';
 
+function xfd_paths(): array
+{
+    return ['/executive-dashboard/', '/leadership-dashboard/'];
+}
+
+// With company subdomains on, the dashboards are company pages: they stay on <company>.<base>, and
+// the main domain sends people who have a company there, same path and query (administrators exempt).
+add_filter('xfusion_tenant_page_allowed', static function ($allowed, $url = '') {
+    $path = trailingslashit('/' . ltrim((string) wp_parse_url((string) $url, PHP_URL_PATH), '/'));
+
+    return $allowed || in_array($path, xfd_paths(), true);
+}, 10, 2);
+
+/** The company subdomain label this person must use for the dashboards, '' when no such rule applies. */
+function xfd_required_slug(int $companyId): string
+{
+    if (! function_exists('xfusion_tenant_enabled') || ! xfusion_tenant_enabled()
+        || ! function_exists('xfusion_sso_ready') || ! xfusion_sso_ready()
+        || ! function_exists('xfusion_company_slug_by_id') || current_user_can('manage_options')) {
+        return '';
+    }
+    $slug = (string) xfusion_company_slug_by_id($companyId);
+
+    return $slug !== '' && xfusion_tenant_label_valid($slug) ? $slug : '';
+}
+
+// Someone signed in on another company's subdomain is sent to their own.
+add_action('template_redirect', static function (): void {
+    if (! is_user_logged_in() || ! function_exists('xfusion_current_company_id')) {
+        return;
+    }
+    $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    if (! in_array(trailingslashit((string) wp_parse_url($uri, PHP_URL_PATH)), xfd_paths(), true)) {
+        return;
+    }
+    $slug = xfd_required_slug((int) xfusion_current_company_id(get_current_user_id()));
+    if ($slug === '' || ! xfusion_tenant_on_company_host() || xfusion_tenant_slug_from_host() === $slug) {
+        return;
+    }
+    wp_safe_redirect(xfusion_tenant_url($slug, $uri));
+    exit;
+}, 1);
+
 /**
  * @return array{error:string}|array{user:int,admin:bool,executive:bool,company:int,company_name:string,period:array}
  */
@@ -39,9 +82,18 @@ function xfd_context(): array
     $company = function_exists('xfusion_current_company_id') ? (int) xfusion_current_company_id($uid) : (int) get_user_meta($uid, 'company', true);
     if ($admin && isset($_GET['xfd_company'])) {
         $company = absint($_GET['xfd_company']);
+    } elseif ($admin && function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host()) {
+        // An administrator on a company's subdomain starts on that company.
+        $hostCompany = xfusion_company_by_slug(xfusion_tenant_slug_from_host());
+        $company = $hostCompany !== null ? (int) $hostCompany['id'] : $company;
     }
     if ($company < 1) {
         return ['error' => 'Your account is not linked to an organization yet.'];
+    }
+
+    $slug = xfd_required_slug($company);
+    if ($slug !== '' && xfusion_tenant_slug_from_host() !== $slug) {
+        return ['error' => "This dashboard is available on your organization's address: " . xfusion_tenant_url($slug, '/')];
     }
 
     $name = $wpdb->get_var($wpdb->prepare("SELECT title FROM {$wpdb->prefix}companies WHERE id = %d", $company));
