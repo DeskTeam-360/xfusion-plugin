@@ -10,6 +10,7 @@ and add an entry here. Production runs the commit tagged for the version shown u
 - Figures come from ARP, QBR, 1-on-1 and course scoring data of the viewer's organization, per quarter.
 - Intelligence sections show the AI syntheses already stored by the QBR and 1-on-1 wizards, each with a link to its source record.
 - With company subdomains on, non-administrators can open both dashboards only on their own company's subdomain.
+- Layout follows the client's mockups; sections without data show the mockup's sample content for the demo company (SBOA, id 25) only.
 - No schema changes.
 
 ## 1.3.0 — not yet on production (1.2.0 is live, commit `6e80cce`)

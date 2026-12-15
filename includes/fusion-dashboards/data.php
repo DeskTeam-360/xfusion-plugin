@@ -325,7 +325,7 @@ function xfd_capabilities(int $companyId, array $period): array
             [$label, $tone] = ['→ Stable', 'flat'];
         }
 
-        $out[] = ['name' => $name, 'label' => $label, 'tone' => $tone, 'people' => $now['people']];
+        $out[] = ['name' => $name, 'label' => $label, 'tone' => $tone, 'people' => $now['people'], 'average' => (float) $now['average']];
     }
 
     return $out;
