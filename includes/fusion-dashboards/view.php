@@ -25,7 +25,7 @@ function xfd_styles(string $kind = 'executive'): string
     }
     $printed[$kind] = true;
 
-    return '<!-- xfusion-dashboards build 2026-12-16.5 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
+    return '<!-- xfusion-dashboards build 2026-12-16.6 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
         . 'body .page-header,body .entry-header,body .entry-title{display:none}body{overflow-x:hidden}</style>';
 }
 
@@ -421,7 +421,7 @@ function xfd_leadership_shortcode(): string
     $today = gmdate('Y-m-d');
     foreach ($commitments as $k) {
         if ($showPairs && $k['status'] !== 'done' && ! empty($k['due_date']) && substr((string) $k['due_date'], 0, 10) < $today) {
-            $attention[] = ['Overdue Commitment', (string) $k['title'], 'Due ' . xfd_date((string) $k['due_date']) . '.', 'Review Commitment →', $ooUrl];
+            $attention[] = ['Overdue Commitment', (string) $k['title'], 'Due ' . xfd_date((string) $k['due_date']) . '.', 'Review Commitment →', xfd_source_url('fusion_one_on_one_wizard', ['conversation_id' => (int) $k['conversation_id']])];
         }
     }
     foreach ($arp['priorities'] as $pr) {
@@ -497,7 +497,7 @@ function xfd_leadership_shortcode(): string
     } else {
         $h .= '<div class="xd-attention">';
         foreach (array_slice($attention, 0, 3) as [$tag, $t, $p, $l, $u]) {
-            $h .= '<div class="xd-att"><div class="xd-tag">' . esc_html($tag) . '</div><h4>' . esc_html($t) . '</h4><p>' . esc_html($p) . '</p><div class="xd-link"><a style="color:inherit;text-decoration:none"' . ($u !== '' ? ' href="' . esc_url($u) . '"' : '') . '>' . esc_html($l) . '</a></div></div>';
+            $h .= '<div class="xd-att"><div class="xd-tag">' . esc_html($tag) . '</div><h4 title="' . esc_attr($t) . '">' . esc_html($t) . '</h4><p>' . esc_html($p) . '</p><div class="xd-link"><a style="color:inherit;text-decoration:none"' . ($u !== '' ? ' href="' . esc_url($u) . '"' : '') . '>' . esc_html($l) . '</a></div></div>';
         }
         $h .= '</div>';
     }
@@ -563,7 +563,7 @@ function xfd_leadership_shortcode(): string
     $h .= '</section>';
 
     // Recent learning.
-    $learn = xfd_qbr_items($qbr, ['organizational_strengths', 'organizational_opportunities']);
+    $learn = xfd_qbr_items($qbr, ['organizational_strengths']);
     $h .= '<section class="xd-card xd-learning"><h3>Recent Organizational Learning</h3>';
     if ($learn !== []) {
         $h .= '<div class="xd-eyebrow">From the quarterly business review</div><div class="xd-quote">' . esc_html($learn[0]['text']) . '</div><div class="xd-evidence">';

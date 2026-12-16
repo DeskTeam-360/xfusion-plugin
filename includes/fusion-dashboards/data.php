@@ -161,7 +161,7 @@ function xfd_one_on_one_commitments(int $companyId, string $end, int $leaderId =
     global $wpdb;
     $p = $wpdb->prefix . 'fusion_';
     $sql = $wpdb->prepare(
-        "SELECT k.id, k.title, k.status, k.due_date, k.owner_user_id, COALESCE(c.held_at, c.scheduled_at) AS at
+        "SELECT k.id, k.conversation_id, k.title, k.status, k.due_date, k.owner_user_id, COALESCE(c.held_at, c.scheduled_at) AS at
          FROM {$p}one_on_one_commitments k
          JOIN {$p}one_on_one_conversations c ON c.id = k.conversation_id
          JOIN {$p}one_on_ones o ON o.id = c.one_on_one_id
