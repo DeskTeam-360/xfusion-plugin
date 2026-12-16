@@ -25,7 +25,7 @@ function xfd_styles(string $kind = 'executive'): string
     }
     $printed[$kind] = true;
 
-    return '<!-- xfusion-dashboards build 2026-12-16.6 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
+    return '<!-- xfusion-dashboards build 2026-12-16.7 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
         . 'body .page-header,body .entry-header,body .entry-title{display:none}body{overflow-x:hidden}</style>';
 }
 
@@ -546,7 +546,7 @@ function xfd_leadership_shortcode(): string
         [$width, $label] = $c['tone'] !== 'none'
             ? [(int) round($c['average'] / 5 * 100), $c['label']]
             : ($demo ? $sample[$c['name']] : [0, '—']);
-        $h .= '<div class="xd-cap"><b>' . esc_html($c['name']) . '</b><div class="xd-bar"><div class="xd-fill" style="width:' . $width . '%"></div></div><div class="xd-move">' . esc_html($label) . '</div></div>';
+        $h .= '<div class="xd-cap"><b>' . esc_html($c['name']) . '</b><div class="xd-bar"><div class="xd-fill" style="width:' . $width . '%"></div></div><div class="xd-move' . (str_contains($label, '↘') ? ' xd-move-down' : (str_contains($label, '→') ? ' xd-move-flat' : '')) . '">' . esc_html($label) . '</div></div>';
     }
     $h .= '</section>';
 
