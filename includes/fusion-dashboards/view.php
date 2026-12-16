@@ -25,7 +25,7 @@ function xfd_styles(string $kind = 'executive'): string
     }
     $printed[$kind] = true;
 
-    return '<!-- xfusion-dashboards build 2026-12-16.4 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
+    return '<!-- xfusion-dashboards build 2026-12-16.5 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
         . 'body .page-header,body .entry-header,body .entry-title{display:none}body{overflow-x:hidden}</style>';
 }
 
@@ -66,7 +66,7 @@ function xfd_selects(array $ctx, string $class): string
     global $wpdb;
 
     $html = '';
-    if ($ctx['admin']) {
+    if ($ctx['picker']) {
         $html .= '<select class="' . $class . '" name="xfd_company" onchange="' . xfd_go(['xfd_leader', 'xfd_period']) . '">';
         foreach (xfd_rows("SELECT id, title FROM {$wpdb->prefix}companies ORDER BY title ASC") as $c) {
             $html .= '<option value="' . (int) $c['id'] . '"' . selected((int) $c['id'], $ctx['company'], false) . '>' . esc_html($c['title']) . '</option>';

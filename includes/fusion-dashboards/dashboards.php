@@ -8,7 +8,8 @@
  *
  * Who sees what:
  *   - Executive: WordPress administrators, and people whose user_role is Company Admin or Super Admin,
- *     for the company they are in now. Only WordPress administrators can pick another company.
+ *     for the company they are in now. Only WordPress administrators can pick another company, and
+ *     only on the main domain: on a company's subdomain the company is the one in the address.
  *   - Leadership: the same people (they can pick any leader of the company), and anyone who leads a
  *     1-on-1 pair in their company (they see their own pairs only).
  *
@@ -80,12 +81,13 @@ function xfd_context(): array
     $executive = $admin || in_array($role, ['Company Admin', 'Super Admin'], true);
 
     $company = function_exists('xfusion_current_company_id') ? (int) xfusion_current_company_id($uid) : (int) get_user_meta($uid, 'company', true);
-    if ($admin && isset($_GET['xfd_company'])) {
-        $company = absint($_GET['xfd_company']);
-    } elseif ($admin && function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host()) {
-        // An administrator on a company's subdomain starts on that company.
+    $onCompanyHost = function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host();
+    if ($admin && $onCompanyHost) {
+        // On a company's subdomain the address decides the company; no picker, ?xfd_company is ignored.
         $hostCompany = xfusion_company_by_slug(xfusion_tenant_slug_from_host());
-        $company = $hostCompany !== null ? (int) $hostCompany['id'] : $company;
+        $company = $hostCompany !== null ? (int) $hostCompany['id'] : 0;
+    } elseif ($admin && isset($_GET['xfd_company'])) {
+        $company = absint($_GET['xfd_company']);
     }
     if ($company < 1) {
         return ['error' => 'Your account is not linked to an organization yet.'];
@@ -109,6 +111,7 @@ function xfd_context(): array
     return [
         'user' => $uid,
         'admin' => $admin,
+        'picker' => $admin && ! $onCompanyHost,
         'executive' => $executive,
         'company' => $company,
         'company_name' => (string) $name,
