@@ -84,3 +84,5 @@
 .xfd-lead .xd-signals{grid-template-columns:1fr 1fr}
 }
 .xfd-lead{color:#26364d}.xfd-lead .xd-link a{text-transform:inherit;letter-spacing:inherit}
+.xfd-lead .xd-state.xd-down{color:#df665e}.xfd-lead .xd-hero a.xfd-src{color:#4c9b49;font-size:12px;font-weight:700;text-decoration:none}
+.xfd-lead .xd-signals{align-self:center}

@@ -75,6 +75,18 @@ function xfd_link(string $class, string $label, string $url): string
     return '<a class="' . $class . '"' . ($url !== '' ? ' href="' . esc_url($url) . '"' : '') . '>' . esc_html($label) . '</a>';
 }
 
+/**
+ * A summary paragraph as the mockup shows it: first sentence as the headline, the rest as the text below.
+ *
+ * @return array{0:string,1:string}
+ */
+function xfd_split_summary(string $text): array
+{
+    $parts = preg_split('/(?<=[.!?])\s+(?=\p{Lu})/u', trim($text), 2);
+
+    return [$parts[0] ?? '', $parts[1] ?? ''];
+}
+
 /** @return array{done:int,total:int} */
 function xfd_completion(array $commitments): array
 {
@@ -151,6 +163,8 @@ function xfd_executive_shortcode(): string
         return $demo ? $sample : 'No evidence yet';
     };
 
+    $arrow = static fn (string $name): string => ['down' => '↘', 'flat' => '→'][$byCap[$name]['tone']] ?? '↗';
+
     $h = xfd_styles('executive') . '<div class="xfd-exec">';
     $h .= '<section class="xd-hero"><div><h1>EXECUTIVE DASHBOARD</h1><p>Organizational Readiness &amp; Strategic Intelligence</p></div>'
         . '<form class="xd-controls" method="get">' . xfd_selects($ctx, 'xd-ctl xd-select')
@@ -160,8 +174,8 @@ function xfd_executive_shortcode(): string
 
     // Organizational readiness.
     if ($summary !== []) {
-        $big = $summary[0]['text'];
-        $desc = xfd_source_tag($summary[0]['label'], $summary[0]['url']);
+        [$big, $rest] = xfd_split_summary($summary[0]['text']);
+        $desc = ($rest !== '' ? esc_html($rest) . '<br><br>' : '') . xfd_source_tag($summary[0]['label'], $summary[0]['url']);
     } elseif ($demo) {
         $big = 'Organizational Readiness is strengthening as strategic clarity converts into repeatable execution.';
         $desc = 'Q4 evidence challenged original assumptions and produced a clearer definition of member value. The organization is increasingly converting strategic intent into evidence, learning, and revised operating decisions.';
@@ -169,16 +183,18 @@ function xfd_executive_shortcode(): string
         $big = 'No readiness summary for ' . esc_html($period['label']) . ' yet.';
         $desc = 'It appears when the Quarterly Business Review has its AI synthesis.';
     }
-    $h .= '<section class="xd-card xd-readiness"><div><div class="xd-kicker">ORGANIZATIONAL READINESS</div><div class="xd-big"' . ($summary !== [] ? ' style="font-size:20px;line-height:1.3"' : '') . '>' . ($summary !== [] ? esc_html($big) : $big) . '</div><div class="xd-desc">' . $desc . '</div></div>';
+    $h .= '<section class="xd-card xd-readiness"><div><div class="xd-kicker">ORGANIZATIONAL READINESS</div><div class="xd-big"' . ($summary !== [] && strlen($big) > 110 ? ' style="font-size:21px;line-height:1.25"' : '') . '>' . ($summary !== [] ? esc_html($big) : $big) . '</div><div class="xd-desc">' . $desc . '</div></div>';
     $tiles = [
-        ['↗', 'Strategic Alignment', $capText('Alignment', 'Strong<br>Strengthening')],
-        ['↗', 'Execution', $capText('Execution', 'Strengthening')],
+        [$arrow('Alignment'), 'Strategic Alignment', $capText('Alignment', 'Strong<br>Strengthening')],
+        [$arrow('Execution'), 'Execution', $capText('Execution', 'Strengthening')],
         ['✓', 'Commitment Execution', $done['total'] ? $done['done'] . ' / ' . $done['total'] . ' completed' : ($demo ? 'Strong' : 'None recorded')],
         ['◎', 'Organizational Learning', $demo ? 'Strong Emerging Capability' : 'No evidence yet'],
     ];
     $h .= '<div class="xd-metric-grid">';
     foreach ($tiles as [$icon, $label, $value]) {
-        $h .= '<div class="xd-metric"><div class="xd-icon">' . $icon . '</div><b>' . $label . '</b><small>' . $value . '</small></div>';
+        $color = ['↘' => '#d84a4a', '→' => '#b07c10'][$icon] ?? '';
+        $style = $color !== '' ? ' style="color:' . $color . '"' : '';
+        $h .= '<div class="xd-metric"><div class="xd-icon"' . $style . '>' . $icon . '</div><b>' . $label . '</b><small' . $style . '>' . $value . '</small></div>';
     }
     $h .= '</div></section>';
 
@@ -239,7 +255,7 @@ function xfd_executive_shortcode(): string
         [$label, $copy] = $c['tone'] !== 'none'
             ? [$c['label'], 'Course scoring from ' . $c['people'] . ' ' . ($c['people'] === 1 ? 'person' : 'people') . ', compared with ' . $prev['label'] . '.']
             : ($demo ? $sampleCaps[$c['name']] : ['—', 'No evidence yet.']);
-        $class = str_contains($label, '↗') ? 'xd-move' : 'xd-stable';
+        $class = str_contains($label, '↗') ? 'xd-move' : (str_contains($label, '↘') ? 'xd-down' : 'xd-stable');
         $h .= '<div class="xd-caprow"><b>' . esc_html($c['name']) . '</b><span class="' . $class . '">' . esc_html($label) . '</span><span class="xd-capcopy">' . esc_html($copy) . '</span></div>';
     }
     $coverage = $now['entries'] > 0 ? number_format_i18n($now['entries']) . ' activities' : ($demo ? 'High / Active Learning' : 'No evidence yet');
@@ -436,7 +452,8 @@ function xfd_leadership_shortcode(): string
     // Hero.
     $summary = xfd_qbr_items($qbr, ['executive_summary']);
     if ($summary !== []) {
-        $title = '<h2 style="font-size:20px;line-height:1.3">' . esc_html($summary[0]['text']) . '</h2><p>' . xfd_source_tag($summary[0]['label'], $summary[0]['url']) . '</p>';
+        [$head, $rest] = xfd_split_summary($summary[0]['text']);
+        $title = '<h2' . (strlen($head) > 110 ? ' style="font-size:21px;line-height:1.25"' : '') . '>' . esc_html($head) . '</h2><p>' . ($rest !== '' ? esc_html($rest) . '<br><br>' : '') . xfd_source_tag($summary[0]['label'], $summary[0]['url']) . '</p>';
     } elseif ($demo) {
         $title = '<h2>Readiness is strengthening as execution catches up with strategic alignment.</h2><p>Q4 evidence shows stronger alignment, improving execution discipline and consistent commitment completion. The primary leadership question has shifted from creating structure to deciding what should become standard practice—and where judgment should remain flexible.</p>';
     } else {
@@ -450,7 +467,8 @@ function xfd_leadership_shortcode(): string
     ];
     $h .= '<section class="xd-hero"><div><div class="xd-eyebrow">Current Group Understanding</div>' . $title . '</div><div class="xd-signals">';
     foreach ($signals as [$l, $v]) {
-        $h .= '<div class="xd-signal"><b>' . esc_html($l) . '</b><span class="xd-state">' . esc_html($v) . '</span></div>';
+        $state = str_contains($v, '↘') ? ' xd-down' : (str_contains($v, '→') ? ' xd-watch' : '');
+        $h .= '<div class="xd-signal"><b>' . esc_html($l) . '</b><span class="xd-state' . $state . '">' . esc_html($v) . '</span></div>';
     }
     $h .= '</div></section><div class="xd-grid"><div class="xd-stack">';
 
