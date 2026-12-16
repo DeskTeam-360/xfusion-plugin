@@ -37,15 +37,48 @@ function xfd_current_period(): array
     return xfd_period((int) gmdate('Y'), (int) ceil((int) gmdate('n') / 3));
 }
 
-/** @return list<array> newest first, this quarter and the seven before it */
-function xfd_period_options(): array
+/**
+ * Quarters in which the company has something to show (form activity, a 1-on-1 or a QBR), newest first.
+ * The current quarter alone when it has nothing at all yet.
+ *
+ * @return list<array>
+ */
+function xfd_period_options(int $companyId): array
 {
-    $out = [xfd_current_period()];
-    while (count($out) < 8) {
-        $out[] = xfd_previous_period(end($out));
+    static $cache = [];
+    if (isset($cache[$companyId])) {
+        return $cache[$companyId];
     }
 
-    return $out;
+    global $wpdb;
+    $p = $wpdb->prefix;
+    $rows = array_merge(
+        xfd_rows("SELECT DISTINCT YEAR(e.date_created) AS y, QUARTER(e.date_created) AS q FROM {$p}gf_entry e WHERE e.status = 'active' AND " . xfd_entry_in_company_sql($companyId)),
+        xfd_rows($wpdb->prepare(
+            "SELECT DISTINCT YEAR(COALESCE(c.held_at, c.scheduled_at)) AS y, QUARTER(COALESCE(c.held_at, c.scheduled_at)) AS q
+             FROM {$p}fusion_one_on_one_conversations c
+             JOIN {$p}fusion_one_on_ones o ON o.id = c.one_on_one_id
+             WHERE o.company_id = %d AND c.status = 'completed'",
+            $companyId
+        )),
+        xfd_rows($wpdb->prepare(
+            "SELECT DISTINCT year AS y, quarter AS q FROM {$p}fusion_qbrs WHERE company_id = %d AND status <> 'archived'",
+            $companyId
+        ))
+    );
+
+    $found = [];
+    foreach ($rows as $r) {
+        $y = (int) ($r['y'] ?? 0);
+        $q = (int) ($r['q'] ?? 0);
+        if ($y >= 2000 && $q >= 1 && $q <= 4) {
+            $period = xfd_period($y, $q);
+            $found[$period['key']] = $period;
+        }
+    }
+    krsort($found);
+
+    return $cache[$companyId] = $found !== [] ? array_values($found) : [xfd_current_period()];
 }
 
 function xfd_rows(string $sql): array

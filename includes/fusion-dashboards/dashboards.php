@@ -101,11 +101,10 @@ function xfd_context(): array
         return ['error' => 'This organization could not be found.'];
     }
 
-    $period = xfd_current_period();
+    // Only quarters with data can be shown; anything else falls back to the newest one that has some.
+    $options = xfd_period_options($company);
     $asked = isset($_GET['xfd_period']) ? sanitize_text_field(wp_unslash($_GET['xfd_period'])) : '';
-    if (preg_match('/^(20\d{2})-Q([1-4])$/', $asked, $m)) {
-        $period = xfd_period((int) $m[1], (int) $m[2]);
-    }
+    $period = array_column($options, null, 'key')[$asked] ?? $options[0];
 
     return [
         'user' => $uid,

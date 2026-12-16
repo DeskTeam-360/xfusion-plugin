@@ -57,10 +57,7 @@ function xfd_selects(array $ctx, string $class): string
         $html .= '</select>';
     }
 
-    $options = xfd_period_options();
-    if (! in_array($ctx['period']['key'], array_column($options, 'key'), true)) {
-        $options[] = $ctx['period'];
-    }
+    $options = xfd_period_options($ctx['company']);
     $html .= '<select class="' . $class . '" name="xfd_period" onchange="this.form.submit()">';
     foreach ($options as $p) {
         $html .= '<option value="' . esc_attr($p['key']) . '"' . selected($p['key'], $ctx['period']['key'], false) . '>' . esc_html($p['label']) . '</option>';
