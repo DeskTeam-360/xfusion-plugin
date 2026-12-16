@@ -38,8 +38,8 @@ function xfd_current_period(): array
 }
 
 /**
- * Quarters in which the company has something to show (form activity, a 1-on-1 or a QBR), newest first.
- * The current quarter alone when it has nothing at all yet.
+ * Quarters in which the company has a QBR or a completed 1-on-1, newest first. A company that has
+ * neither yet gets the quarters with form activity, and one with nothing at all the current quarter.
  *
  * @return list<array>
  */
@@ -53,7 +53,6 @@ function xfd_period_options(int $companyId): array
     global $wpdb;
     $p = $wpdb->prefix;
     $rows = array_merge(
-        xfd_rows("SELECT DISTINCT YEAR(e.date_created) AS y, QUARTER(e.date_created) AS q FROM {$p}gf_entry e WHERE e.status = 'active' AND " . xfd_entry_in_company_sql($companyId)),
         xfd_rows($wpdb->prepare(
             "SELECT DISTINCT YEAR(COALESCE(c.held_at, c.scheduled_at)) AS y, QUARTER(COALESCE(c.held_at, c.scheduled_at)) AS q
              FROM {$p}fusion_one_on_one_conversations c
@@ -66,6 +65,10 @@ function xfd_period_options(int $companyId): array
             $companyId
         ))
     );
+
+    if ($rows === []) {
+        $rows = xfd_rows("SELECT DISTINCT YEAR(e.date_created) AS y, QUARTER(e.date_created) AS q FROM {$p}gf_entry e WHERE e.status = 'active' AND " . xfd_entry_in_company_sql($companyId));
+    }
 
     $found = [];
     foreach ($rows as $r) {

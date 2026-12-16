@@ -101,3 +101,4 @@
 .xfd-exec .xd-metric .xd-icon{height:30px;display:flex;align-items:center;justify-content:center;line-height:1;margin-bottom:10px}
 .xfd-exec .xd-metric b{min-height:32px;display:flex;align-items:center;justify-content:center;line-height:1.3}
 .xfd-exec .xd-metric small{min-height:44px;margin-top:8px}
+.xfd-exec .xd-hero{flex-wrap:wrap;gap:16px}.xfd-exec .xd-controls{flex-wrap:wrap}

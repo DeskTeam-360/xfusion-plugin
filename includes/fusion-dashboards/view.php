@@ -25,7 +25,7 @@ function xfd_styles(string $kind = 'executive'): string
     }
     $printed[$kind] = true;
 
-    return '<!-- xfusion-dashboards build 2026-12-16.3 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
+    return '<!-- xfusion-dashboards build 2026-12-16.4 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
         . 'body .page-header,body .entry-header,body .entry-title{display:none}body{overflow-x:hidden}</style>';
 }
 
@@ -51,7 +51,8 @@ function xfd_no_cache(): void
  */
 function xfd_go(array $drop = []): string
 {
-    $js = 'var u=new URL(window.location.href);';
+    // window.URL: inside an inline handler a bare URL is document.URL, a string.
+    $js = 'var u=new window.URL(window.location.href);';
     foreach ($drop as $key) {
         $js .= "u.searchParams.delete('" . $key . "');";
     }
