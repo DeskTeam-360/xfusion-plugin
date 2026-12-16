@@ -25,7 +25,7 @@ function xfd_styles(string $kind = 'executive'): string
     }
     $printed[$kind] = true;
 
-    return '<style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
+    return '<!-- xfusion-dashboards build 2026-12-16.3 --><style>' . (string) file_get_contents(__DIR__ . '/' . $kind . '.css')
         . 'body .page-header,body .entry-header,body .entry-title{display:none}body{overflow-x:hidden}</style>';
 }
 
@@ -43,6 +43,22 @@ function xfd_no_cache(): void
     do_action('litespeed_control_set_nocache', 'fusion dashboard');
 }
 
+/**
+ * onchange of a dashboard select: open this page with that value in the URL. Does not rely on a
+ * surrounding <form>, which page builders may wrap or strip.
+ *
+ * @param  list<string>  $drop  parameters that no longer apply after the change
+ */
+function xfd_go(array $drop = []): string
+{
+    $js = 'var u=new URL(window.location.href);';
+    foreach ($drop as $key) {
+        $js .= "u.searchParams.delete('" . $key . "');";
+    }
+
+    return $js . 'u.searchParams.set(this.name,this.value);window.location.assign(u.toString());';
+}
+
 /** Company and quarter selects (the company one only for administrators). */
 function xfd_selects(array $ctx, string $class): string
 {
@@ -50,7 +66,7 @@ function xfd_selects(array $ctx, string $class): string
 
     $html = '';
     if ($ctx['admin']) {
-        $html .= '<select class="' . $class . '" name="xfd_company" onchange="if(this.form.xfd_leader){this.form.xfd_leader.value=\'\'}this.form.submit()">';
+        $html .= '<select class="' . $class . '" name="xfd_company" onchange="' . xfd_go(['xfd_leader', 'xfd_period']) . '">';
         foreach (xfd_rows("SELECT id, title FROM {$wpdb->prefix}companies ORDER BY title ASC") as $c) {
             $html .= '<option value="' . (int) $c['id'] . '"' . selected((int) $c['id'], $ctx['company'], false) . '>' . esc_html($c['title']) . '</option>';
         }
@@ -58,7 +74,7 @@ function xfd_selects(array $ctx, string $class): string
     }
 
     $options = xfd_period_options($ctx['company']);
-    $html .= '<select class="' . $class . '" name="xfd_period" onchange="this.form.submit()">';
+    $html .= '<select class="' . $class . '" name="xfd_period" onchange="' . xfd_go() . '">';
     foreach ($options as $p) {
         $html .= '<option value="' . esc_attr($p['key']) . '"' . selected($p['key'], $ctx['period']['key'], false) . '>' . esc_html($p['label']) . '</option>';
     }
@@ -433,7 +449,7 @@ function xfd_leadership_shortcode(): string
 
     $h .= '<div class="xd-context"><div class="xd-crumb"><strong>' . esc_html($ctx['company_name']) . '</strong> &nbsp;›&nbsp; Leadership Intelligence</div><form class="xd-period" method="get">' . xfd_selects($ctx, 'xd-ctl');
     if ($ctx['executive'] && count($leaders) > 1) {
-        $h .= '<select class="xd-ctl" name="xfd_leader" onchange="this.form.submit()">';
+        $h .= '<select class="xd-ctl" name="xfd_leader" onchange="' . xfd_go() . '">';
         foreach ($leaders as $id) {
             $h .= '<option value="' . $id . '"' . selected($id, $leader, false) . '>' . esc_html(xfd_person_name($id)) . '</option>';
         }
