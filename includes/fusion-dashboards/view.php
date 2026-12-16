@@ -3,9 +3,9 @@
  * Markup of the two dashboards. The layout follows the client's mockups; the stylesheets
  * (executive.css, leadership.css) are the mockups' own CSS, scoped.
  *
- * Every section shows recorded data when there is some. When there is none, the demo company
- * (SBOA) shows the mockup's sample content so the layout can be reviewed, and any other company
- * shows an empty state. Sample content never appears for another company.
+ * Every section shows recorded data when there is some, and otherwise "—" or what it is still
+ * waiting for. The mockup's sample content is off; it can be switched on for one company with
+ * add_filter('xfd_demo_company_id', fn () => 25).
  *
  * @package XFusion
  */
@@ -14,7 +14,7 @@ defined('ABSPATH') || exit;
 
 function xfd_is_demo(int $companyId): bool
 {
-    return $companyId === (int) apply_filters('xfd_demo_company_id', 25);
+    return $companyId === (int) apply_filters('xfd_demo_company_id', 0);
 }
 
 function xfd_styles(string $kind = 'executive'): string
@@ -141,7 +141,6 @@ function xfd_executive_shortcode(): string
     $period = $ctx['period'];
     $prev = xfd_previous_period($period);
     $demo = xfd_is_demo($company);
-    $none = 'No data recorded for this yet.';
 
     $arp = xfd_arp($company, $period['year']);
     $conversations = xfd_conversations($company);
@@ -160,7 +159,7 @@ function xfd_executive_shortcode(): string
             return esc_html(trim(str_replace(['↗', '↘', '→'], '', $byCap[$name]['label'])));
         }
 
-        return $demo ? $sample : 'No evidence yet';
+        return $demo ? $sample : 'Still waiting for course scoring';
     };
 
     $arrow = static fn (string $name): string => ['down' => '↘', 'flat' => '→'][$byCap[$name]['tone']] ?? '↗';
@@ -180,15 +179,15 @@ function xfd_executive_shortcode(): string
         $big = 'Organizational Readiness is strengthening as strategic clarity converts into repeatable execution.';
         $desc = 'Q4 evidence challenged original assumptions and produced a clearer definition of member value. The organization is increasingly converting strategic intent into evidence, learning, and revised operating decisions.';
     } else {
-        $big = 'No readiness summary for ' . esc_html($period['label']) . ' yet.';
-        $desc = 'It appears when the Quarterly Business Review has its AI synthesis.';
+        $big = '—';
+        $desc = 'Still waiting for the AI synthesis from the ' . esc_html($period['label']) . ' Quarterly Business Review.';
     }
     $h .= '<section class="xd-card xd-readiness"><div><div class="xd-kicker">ORGANIZATIONAL READINESS</div><div class="xd-big"' . ($summary !== [] && strlen($big) > 110 ? ' style="font-size:21px;line-height:1.25"' : '') . '>' . ($summary !== [] ? esc_html($big) : $big) . '</div><div class="xd-desc">' . $desc . '</div></div>';
     $tiles = [
         [$arrow('Alignment'), 'Strategic Alignment', $capText('Alignment', 'Strong<br>Strengthening')],
         [$arrow('Execution'), 'Execution', $capText('Execution', 'Strengthening')],
-        ['✓', 'Commitment Execution', $done['total'] ? $done['done'] . ' / ' . $done['total'] . ' completed' : ($demo ? 'Strong' : 'None recorded')],
-        ['◎', 'Organizational Learning', $demo ? 'Strong Emerging Capability' : 'No evidence yet'],
+        ['✓', 'Commitment Execution', $done['total'] ? $done['done'] . ' / ' . $done['total'] . ' completed' : ($demo ? 'Strong' : 'Still waiting for commitments')],
+        ['◎', 'Organizational Learning', $demo ? 'Strong Emerging Capability' : '—'],
     ];
     $h .= '<div class="xd-metric-grid">';
     foreach ($tiles as [$icon, $label, $value]) {
@@ -207,14 +206,14 @@ function xfd_executive_shortcode(): string
     $h .= '<div class="xd-quarter xd-q3"><div class="xd-qtag">' . esc_html('Q' . $prev['quarter'] . ' ' . $prev['year']) . ' · BASELINE</div>'
         . (! $has($before) && $demo
             ? '<h3>Strategy Without Enough Evidence</h3><ul><li>ARP created and priorities aligned</li><li>Evidence coverage low</li><li>Execution largely unmeasured</li><li>Knowledge remained fragmented</li><li>Strategic baseline established</li></ul>'
-            : '<h3>' . ($has($before) ? 'Recorded Evidence' : 'No Evidence Recorded') . '</h3>' . $facts($before))
+            : '<h3>' . ($has($before) ? 'Recorded Evidence' : 'Still waiting for activity') . '</h3>' . $facts($before))
         . '</div><div class="xd-arrow">→</div>';
     $h .= '<div class="xd-quarter xd-q4"><div class="xd-qtag">' . esc_html('Q' . $period['quarter'] . ' ' . $period['year']) . ' · ACTIVE LEARNING</div>';
     if (! $has($now) && $demo) {
         $h .= '<h3>Strategy Generating Evidence &amp; Learning</h3><ul><li>4 structured alignment cycles</li><li>14 prior commitments completed</li><li>Member-need experiments and Scorecard refinement</li><li>Member Journey and activation process tested</li><li>Assumptions challenged; operating principles changed</li></ul>';
         $mini = [['14', 'Commitments Completed'], ['10', 'Activation Cases'], ['8/10', 'Clear Pathways']];
     } else {
-        $h .= '<h3>' . ($has($now) ? 'Strategy Generating Evidence &amp; Learning' : 'No Evidence Recorded') . '</h3>' . $facts($now);
+        $h .= '<h3>' . ($has($now) ? 'Strategy Generating Evidence &amp; Learning' : 'Still waiting for activity') . '</h3>' . $facts($now);
         $mini = [[(string) $done['done'], 'Commitments Completed'], [(string) $now['one_on_ones'], 'Alignment Cycles'], [(string) $now['entries'], 'Activities']];
     }
     $h .= '<div class="xd-mini">';
@@ -235,9 +234,11 @@ function xfd_executive_shortcode(): string
             $h .= '<div class="xd-priority"><div class="xd-num">' . ($i + 1) . '</div><div><div class="xd-pname">' . $t . '</div><div class="xd-sub">' . $s . '</div></div><div><div class="xd-bar"><i style="width:100%"></i></div></div><div class="xd-status">Completed</div></div>';
         }
     } else {
-        $h .= xfd_empty($none);
+        $h .= xfd_empty('Still waiting for strategic priorities from the Annual Readiness Plan.');
     }
-    if ($demo) {
+    if (! $demo) {
+        $h .= '<div style="margin-top:14px;padding:12px;background:#f3f8f1;border-radius:6px;font-size:11px;line-height:1.5"><b>INTELLIGENCE:</b> —</div>';
+    } else {
         $h .= '<div style="margin-top:14px;padding:12px;background:#f3f8f1;border-radius:6px;font-size:11px;line-height:1.5"><b>INTELLIGENCE:</b> Completion did not simply validate the original plan. Execution generated evidence that changed how SBOA defines both member value and ecosystem activation.</div>';
     }
     $h .= '</section></div>';
@@ -254,25 +255,26 @@ function xfd_executive_shortcode(): string
     foreach ($caps as $c) {
         [$label, $copy] = $c['tone'] !== 'none'
             ? [$c['label'], 'Course scoring from ' . $c['people'] . ' ' . ($c['people'] === 1 ? 'person' : 'people') . ', compared with ' . $prev['label'] . '.']
-            : ($demo ? $sampleCaps[$c['name']] : ['—', 'No evidence yet.']);
+            : ($demo ? $sampleCaps[$c['name']] : ['—', 'Still waiting for course scoring answers.']);
         $class = str_contains($label, '↗') ? 'xd-move' : (str_contains($label, '↘') ? 'xd-down' : 'xd-stable');
         $h .= '<div class="xd-caprow"><b>' . esc_html($c['name']) . '</b><span class="' . $class . '">' . esc_html($label) . '</span><span class="xd-capcopy">' . esc_html($copy) . '</span></div>';
     }
-    $coverage = $now['entries'] > 0 ? number_format_i18n($now['entries']) . ' activities' : ($demo ? 'High / Active Learning' : 'No evidence yet');
+    $coverage = $now['entries'] > 0 ? number_format_i18n($now['entries']) . ' activities' : ($demo ? 'High / Active Learning' : 'Still waiting for activity');
     $h .= '</section><section class="xd-card"><div class="xd-section-head"><h2 class="xd-section-title">EXECUTION &amp; EVIDENCE</h2>' . xfd_link('xd-link', 'View Source Objects →', $qbrUrl) . '</div>'
         . '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:15px">'
-        . '<div class="xd-metric"><div class="xd-icon">✓</div><b>Commitment Completion</b><small>' . ($done['total'] ? $done['done'] . ' / ' . $done['total'] : ($demo ? '14 / 14' : 'None recorded')) . '</small></div>'
+        . '<div class="xd-metric"><div class="xd-icon">✓</div><b>Commitment Completion</b><small>' . ($done['total'] ? $done['done'] . ' / ' . $done['total'] : ($demo ? '14 / 14' : 'Still waiting for commitments')) . '</small></div>'
         . '<div class="xd-metric"><div class="xd-icon">◎</div><b>Evidence Coverage</b><small>' . esc_html($coverage) . '</small></div>'
-        . '<div class="xd-metric"><div class="xd-icon">↗</div><b>Decision Quality</b><small>' . ($demo ? 'Strengthening' : 'No evidence yet') . '</small></div></div>';
-    if ($demo) {
+        . '<div class="xd-metric"><div class="xd-icon">↗</div><b>Decision Quality</b><small>' . ($demo ? 'Strengthening' : '—') . '</small></div></div>';
+    if (! $demo) {
+        $h .= '<div style="padding:13px;background:#f3f8f1;border-radius:6px;font-size:12px;line-height:1.5"><b>KEY INSIGHT</b><br>—</div>';
+    } else {
         $h .= '<div style="padding:13px;background:#f3f8f1;border-radius:6px;font-size:12px;line-height:1.5"><b>KEY INSIGHT</b><br>Q4 shows a shift from measuring activity toward generating enough evidence to improve judgment. More data did not become the objective; better decisions did.</div>';
     }
     $h .= '</section></div>';
 
     // Learning flow (no recorded source yet).
     $h .= '<section class="xd-card xd-learning"><div class="xd-section-head"><h2 class="xd-section-title">ORGANIZATIONAL LEARNING — HOW UNDERSTANDING CHANGED</h2>' . xfd_link('xd-link', 'Explore Learning History →', $qbrUrl) . '</div>';
-    if ($demo) {
-        $stages = [
+    $stages = [
             ['Strategic Hypothesis', 'More connected engagement should create greater member value.'],
             ['Evidence Generation', 'Scorecard + member needs + operator conversations + partner feedback.'],
             ['Assumption Challenged', 'Engagement volume does not reliably indicate member value.'],
@@ -283,15 +285,11 @@ function xfd_executive_shortcode(): string
             ['Revised Operating Principle', '<strong>The right response to a need defines activation.</strong>'],
             ['New Leadership Question', 'What should be standardized, and where should judgment remain flexible?'],
         ];
-        $h .= '<div class="xd-learnflow">';
-        foreach ($stages as $i => [$t, $p]) {
-            $h .= '<div class="xd-stage"><div class="xd-n">' . ($i + 1) . '</div><b>' . $t . '</b><p>' . $p . '</p></div>';
-        }
-        $h .= '</div>';
-    } else {
-        $h .= xfd_empty($none);
+    $h .= '<div class="xd-learnflow">';
+    foreach ($stages as $i => [$t, $p]) {
+        $h .= '<div class="xd-stage"><div class="xd-n">' . ($i + 1) . '</div><b>' . $t . '</b><p>' . ($demo ? $p : '—') . '</p></div>';
     }
-    $h .= '</section>';
+    $h .= '</div></section>';
 
     // Risks and opportunities.
     $risks = array_merge(xfd_qbr_items($qbr, ['key_risks']), xfd_arp_items($arp, 'risk'));
@@ -302,14 +300,14 @@ function xfd_executive_shortcode(): string
         ['Knowledge Concentration', 'IMPROVING', 'Important member knowledge can still remain inside individual relationships rather than organizational memory.'],
         ['Partner Reporting Consistency', 'STRUCTURAL', 'Partner outcome reporting remains variable and limits complete visibility.'],
         ['Standardization vs. Flexibility', 'EMERGING', 'Leadership must determine which learned practices should become standard and which require contextual judgment.'],
-    ], '!', ' xd-risk') : xfd_empty($none));
+    ], '!', ' xd-risk') : xfd_empty('Still waiting for risks from the QBR synthesis or the Annual Readiness Plan.'));
     $h .= '</section><section class="xd-card"><div class="xd-section-head"><h2 class="xd-section-title">EMERGING STRATEGIC OPPORTUNITIES</h2>' . xfd_link('xd-link', 'Explore Opportunities →', $arpUrl) . '</div>';
     $h .= $opps !== [] ? xfd_signals($opps, '↗', '') : ($demo ? xfd_sample_signals([
         ['Predictive Member Relevance', '', 'Recurring need patterns could eventually help SBOA anticipate member needs.'],
         ['Needs-Driven Education Strategy', '', 'Member-need patterns can inform future educational programming and resource allocation.'],
         ['Evidence-Driven Partner Strategy', '', 'Evidence can reveal which partner capabilities address recurring needs and where ecosystem gaps exist.'],
         ['Organizational Memory', '', 'Relationship knowledge can become shared organizational understanding rather than remain individually held.'],
-    ], '↗', '') : xfd_empty($none));
+    ], '↗', '') : xfd_empty('Still waiting for opportunities from the QBR synthesis or the Annual Readiness Plan.'));
     $h .= '</section></div>';
 
     // Assumptions.
@@ -328,7 +326,7 @@ function xfd_executive_shortcode(): string
         }
         $h .= '</div>';
     } else {
-        $h .= xfd_empty($none);
+        $h .= xfd_empty('Still waiting for assumptions from the Annual Readiness Plan.');
     }
     $h .= '</section>';
 
@@ -348,7 +346,7 @@ function xfd_executive_shortcode(): string
         }
         $h .= '</div>';
     } else {
-        $h .= xfd_empty($none);
+        $h .= xfd_empty('Still waiting for decisions from the ' . $period['label'] . ' Quarterly Business Review.');
     }
 
     return $h . '</section></div></main></div>';
@@ -365,7 +363,6 @@ function xfd_leadership_shortcode(): string
     $company = $ctx['company'];
     $period = $ctx['period'];
     $demo = xfd_is_demo($company);
-    $none = 'No data recorded for this yet.';
 
     $all = xfd_conversations($company);
     $leaders = array_values(array_unique(array_map(static fn ($c) => (int) $c['leader_user_id'], $all)));
@@ -429,7 +426,7 @@ function xfd_leadership_shortcode(): string
             return $byCap[$cap]['label'];
         }
 
-        return $demo ? $sample : 'No evidence yet';
+        return $demo ? $sample : 'Still waiting for course scoring';
     };
 
     $h = xfd_styles('leadership') . '<div class="xfd-lead">';
@@ -457,13 +454,13 @@ function xfd_leadership_shortcode(): string
     } elseif ($demo) {
         $title = '<h2>Readiness is strengthening as execution catches up with strategic alignment.</h2><p>Q4 evidence shows stronger alignment, improving execution discipline and consistent commitment completion. The primary leadership question has shifted from creating structure to deciding what should become standard practice—and where judgment should remain flexible.</p>';
     } else {
-        $title = '<h2>No group summary for ' . esc_html($period['label']) . ' yet.</h2><p>It appears when the Quarterly Business Review has its AI synthesis.</p>';
+        $title = '<h2>—</h2><p>Still waiting for the AI synthesis from the ' . esc_html($period['label']) . ' Quarterly Business Review.</p>';
     }
     $signals = [
         ['Alignment', $signal('Alignment', '↑ Strengthening')],
         ['Execution', $signal('Execution', '↑ Strengthening')],
-        ['Commitment Completion', $done['total'] ? $done['done'] . ' / ' . $done['total'] . ' completed' : ($demo ? 'Strong' : 'None recorded')],
-        ['Evidence Coverage', $activity['entries'] > 0 ? $activity['entries'] . ' activities' : ($demo ? 'High / Active Learning' : 'No evidence yet')],
+        ['Commitment Completion', $done['total'] ? $done['done'] . ' / ' . $done['total'] . ' completed' : ($demo ? 'Strong' : 'Still waiting for commitments')],
+        ['Evidence Coverage', $activity['entries'] > 0 ? $activity['entries'] . ' activities' : ($demo ? 'High / Active Learning' : 'Still waiting for activity')],
     ];
     $h .= '<section class="xd-hero"><div><div class="xd-eyebrow">Current Group Understanding</div>' . $title . '</div><div class="xd-signals">';
     foreach ($signals as [$l, $v]) {
@@ -500,7 +497,7 @@ function xfd_leadership_shortcode(): string
             . '<div class="xd-trendbox"><h4>Observed Progress</h4><div class="xd-sub">Jim\'s assessment 2 → 3 → 4 → 4</div><div class="xd-mini"><div class="xd-line"><svg viewBox="0 0 300 90"><polyline points="0,75 95,52 190,27 285,27" fill="none" stroke="#78ae42" stroke-width="4"/><g fill="#78ae42"><circle cx="0" cy="75" r="5"/><circle cx="95" cy="52" r="5"/><circle cx="190" cy="27" r="5"/><circle cx="285" cy="27" r="5"/></g></svg></div></div><div class="xd-months"><span>SEP</span><span>OCT</span><span>NOV</span><span>DEC</span></div></div>'
             . '</div><div class="xd-insight"><strong>Memory Layer Interpretation:</strong> Strategic clarity existed before execution evidence. Across Q4, execution increasingly caught up with alignment.</div>';
     } else {
-        $h .= xfd_empty($none);
+        $h .= xfd_empty('— Not available yet.');
     }
     $h .= '</section>';
 
@@ -516,7 +513,7 @@ function xfd_leadership_shortcode(): string
         ];
     } else {
         $rows = [];
-        $h .= xfd_empty($none);
+        $h .= xfd_empty('Still waiting for strategic priorities from the Annual Readiness Plan.');
     }
     foreach ($rows as $i => [$t, $pill, $p]) {
         $h .= '<div class="xd-priority"><div class="xd-priority-head"><div class="xd-num">' . ($i + 1) . '</div><h4>' . esc_html($t) . '</h4><span class="xd-pill">' . esc_html($pill) . '</span></div>' . ($p !== '' ? '<p>' . esc_html($p) . '</p>' : '') . '</div>';
@@ -534,7 +531,7 @@ function xfd_leadership_shortcode(): string
     foreach ($caps as $c) {
         [$width, $label] = $c['tone'] !== 'none'
             ? [(int) round($c['average'] / 5 * 100), $c['label']]
-            : ($demo ? $sample[$c['name']] : [0, 'No evidence yet']);
+            : ($demo ? $sample[$c['name']] : [0, '—']);
         $h .= '<div class="xd-cap"><b>' . esc_html($c['name']) . '</b><div class="xd-bar"><div class="xd-fill" style="width:' . $width . '%"></div></div><div class="xd-move">' . esc_html($label) . '</div></div>';
     }
     $h .= '</section>';
@@ -547,7 +544,7 @@ function xfd_leadership_shortcode(): string
     } elseif ($demo && $showPairs) {
         $h .= '<div class="xd-sub">Authorized developmental pattern • Scott Gusso</div><h4 style="color:var(--navy);font-size:18px;margin:0">Judgment at Scale</h4><div class="xd-devflow"><span class="xd-step">Build Structure</span><span class="xd-arrow">→</span><span class="xd-step">Test</span><span class="xd-arrow">→</span><span class="xd-step">Simplify</span><span class="xd-arrow">→</span><span class="xd-step">Act with Incomplete Evidence</span><span class="xd-arrow">→</span><span class="xd-step">Exercise Judgment</span></div><div class="xd-insight"><strong>Development Pattern:</strong> Evidence across four alignment cycles indicates increasing ability to distinguish meaningful signals from merely available data and preserve flexibility where context matters.</div>';
     } else {
-        $h .= xfd_empty($showPairs ? $none : 'Visible to this leader only.');
+        $h .= xfd_empty($showPairs ? 'Still waiting for the AI synthesis from a ' . $period['label'] . ' 1-on-1.' : 'Visible to this leader only.');
     }
     $h .= '</section>';
 
@@ -563,7 +560,7 @@ function xfd_leadership_shortcode(): string
     } elseif ($demo) {
         $h .= '<div class="xd-eyebrow">High-confidence converging pattern</div><div class="xd-quote">Relevant engagement is becoming a more useful definition of member value than engagement volume.</div><p class="xd-sub">Evidence converged across multiple objects and experiments rather than from a single observation.</p><div class="xd-evidence"><span class="xd-chip">Member-Need Pilot</span><span class="xd-chip">Scorecard Refinement</span><span class="xd-chip">Operator Conversations</span><span class="xd-chip">Connected Member Journey</span><span class="xd-chip">Activation Testing</span></div><div class="xd-link"><a style="color:inherit;text-decoration:none"' . ($qbrUrl !== '' ? ' href="' . esc_url($qbrUrl) . '"' : '') . '>View Supporting Evidence →</a></div>';
     } else {
-        $h .= xfd_empty($none);
+        $h .= xfd_empty('Still waiting for the AI synthesis from the ' . $period['label'] . ' Quarterly Business Review.');
     }
     $h .= '</section></div>';
 
@@ -582,7 +579,7 @@ function xfd_leadership_shortcode(): string
             . $row('2. Preserve Judgment', 'Avoid recreating the over-engineering risk that Q4 evidence helped reduce.')
             . $row('3. Carry Learning Forward', 'Ensure Q4 assumptions challenged, revised principles and unresolved questions enter the next ARP.');
     } else {
-        $h .= xfd_empty($showPairs ? $none : 'Visible to this leader only.');
+        $h .= xfd_empty($showPairs ? 'Still waiting for the AI synthesis from a ' . $period['label'] . ' 1-on-1.' : 'Visible to this leader only.');
     }
     $h .= '<a class="xd-btn xd-green" style="width:100%;margin-top:8px"' . ($ooUrl !== '' ? ' href="' . esc_url($ooUrl) . '"' : '') . '>Review Commitments</a></section>'
         . '<section class="xd-sidebox"><h3>Evidence Provenance</h3><div class="xd-sub">Current intelligence is derived from authorized evidence across ARP, QBR, 1-on-1 cycles, commitments and course activity. Private preparation and raw reflections are not displayed.</div>'
