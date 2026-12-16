@@ -139,10 +139,10 @@ function xfusion_company_info_login_redirect(object $limit): void
     ]);
 }
 
-/** Does this person's access list cover the course of the page? Administrators, editors and Super Admins always do. */
+/** Does this person's access list cover the course of the page? Administrators (Super Admin) and editors always do. */
 function xfusion_company_info_has_access(object $limit, array $roles, string $userRole, int $userId): bool
 {
-    if (in_array('administrator', $roles, true) || in_array('editor', $roles, true) || $userRole === 'Super Admin') {
+    if (in_array('administrator', $roles, true) || in_array('editor', $roles, true)) {
         return true;
     }
 
@@ -235,7 +235,7 @@ function xfusion_company_info_course_page(object $limit, string $url, int $userI
     if (in_array($limit->keap_tag, $keapTags)) {
         xfusion_company_info_respond($open); // the person has the tag
     }
-    if (in_array('administrator', $roles, true) || $userRole === 'Super Admin') {
+    if (in_array('administrator', $roles, true)) {
         xfusion_company_info_respond($open);
     }
     if (in_array($limit->keap_tag_parent, $keapTags)) {

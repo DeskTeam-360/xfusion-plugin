@@ -38,8 +38,8 @@ if (! defined('XFUSION_API_BEARER_TOKEN')) {
 }
 
 /**
- * Shortcodes and participation AJAX are shown only for users with user_meta `user_role`
- * of Company Admin or Super Admin. Otherwise callers should output nothing and avoid error UI.
+ * Shortcodes and participation AJAX are shown only to Super Admins (WordPress administrators) and to
+ * the Admin Company (the owner of their company). Otherwise callers output nothing and no error UI.
  */
 function xfusion_company_shortcodes_user_allowed(): bool
 {
@@ -47,15 +47,10 @@ function xfusion_company_shortcodes_user_allowed(): bool
         return false;
     }
 
-    $raw = get_user_meta((int) get_current_user_id(), 'user_role', true);
-    if (is_array($raw)) {
-        $role = isset($raw[0]) ? (string) $raw[0] : '';
-    } else {
-        $role = is_string($raw) ? $raw : (string) $raw;
-    }
-    $role = trim($role);
+    $uid = (int) get_current_user_id();
 
-    return in_array($role, ['Company Admin', 'Super Admin'], true);
+    return current_user_can('manage_options')
+        || (function_exists('xfusion_user_owns_company') && xfusion_user_owns_company($uid, (int) get_user_meta($uid, 'company', true)));
 }
 
 function xfusion_company_api_request(string $path, array $query = []): array

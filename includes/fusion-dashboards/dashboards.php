@@ -7,7 +7,7 @@
  * generated on page load and no sample text is shown.
  *
  * Who sees what:
- *   - Executive: WordPress administrators, and people whose user_role is Company Admin or Super Admin,
+ *   - Executive: WordPress administrators (Super Admin), and the company's owner (Admin Company),
  *     for the company they are in now. Only WordPress administrators can pick another company, and
  *     only on the main domain: on a company's subdomain the company is the one in the address.
  *   - Leadership: the same people (they can pick any leader of the company), and anyone who leads a
@@ -77,8 +77,6 @@ function xfd_context(): array
     }
 
     $admin = current_user_can('manage_options');
-    $role = trim((string) get_user_meta($uid, 'user_role', true));
-    $executive = $admin || in_array($role, ['Company Admin', 'Super Admin'], true);
 
     $company = function_exists('xfusion_current_company_id') ? (int) xfusion_current_company_id($uid) : (int) get_user_meta($uid, 'company', true);
     $onCompanyHost = function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host();
@@ -112,7 +110,7 @@ function xfd_context(): array
         'user' => $uid,
         'admin' => $admin,
         'picker' => $admin && ! $onCompanyHost,
-        'executive' => $executive,
+        'executive' => $admin || xfusion_user_owns_company($uid, (int) $company),
         'company' => $company,
         'company_name' => (string) $name,
         'period' => $period,

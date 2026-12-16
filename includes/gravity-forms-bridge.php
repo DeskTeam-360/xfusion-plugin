@@ -18,12 +18,24 @@ function xfusion_requested_data_id(): int
 /**
  * May the signed-in person see this Gravity Forms entry (their raw answers)?
  *  - the person who made it;
- *  - a WordPress administrator or a Super Admin;
- *  - an editor / Company Admin, for entries of people in their own company.
+ *  - a WordPress administrator (Super Admin);
+ *  - an editor, or the owner of the company (Admin Company), for entries of people in that company.
  * Everyone else — including signed-out visitors — no. Override with the xfusion_gf_entry_viewable filter.
  *
  * @param array<string, mixed> $entry
  */
+/** Admin Company = the owner of the company (wp_companies.user_id). */
+function xfusion_user_owns_company(int $userId, int $companyId): bool
+{
+    global $wpdb;
+
+    if ($userId < 1 || $companyId < 1) {
+        return false;
+    }
+
+    return (int) $wpdb->get_var($wpdb->prepare("SELECT user_id FROM {$wpdb->prefix}companies WHERE id = %d", $companyId)) === $userId;
+}
+
 function xfusion_can_view_gf_entry(array $entry): bool
 {
     $allowed = false;
@@ -31,14 +43,11 @@ function xfusion_can_view_gf_entry(array $entry): bool
     if (is_user_logged_in()) {
         $me = wp_get_current_user();
         $owner = (int) ($entry['created_by'] ?? 0);
-        $rawRole = get_user_meta($me->ID, 'user_role', true);
-        $role = is_array($rawRole) ? (string) ($rawRole[0] ?? '') : (string) $rawRole;
-
         if ($owner > 0 && $owner === (int) $me->ID) {
             $allowed = true;
-        } elseif (in_array('administrator', (array) $me->roles, true) || $role === 'Super Admin') {
+        } elseif (in_array('administrator', (array) $me->roles, true)) {
             $allowed = true;
-        } elseif ($owner > 0 && (in_array('editor', (array) $me->roles, true) || $role === 'Company Admin')) {
+        } elseif ($owner > 0 && (in_array('editor', (array) $me->roles, true) || xfusion_user_owns_company((int) $me->ID, (int) get_user_meta($me->ID, 'company', true)))) {
             $mine = (int) get_user_meta($me->ID, 'company', true);
             $allowed = $mine > 0 && $mine === (int) get_user_meta($owner, 'company', true);
         }
