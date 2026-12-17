@@ -64,6 +64,32 @@ add_action('init', function () {
     exit;
 }, 20);
 
+// Ultimate Member's login form turns every authentication error into "Password is incorrect".
+// Put our message back, and only when the password really is right.
+add_action('um_submit_form_errors_hook_login', function ($args) {
+    if (! function_exists('UM') || ! isset(UM()->form()->errors['user_password'])) {
+        return;
+    }
+    $login = '';
+    foreach (['username', 'user_login', 'user_email'] as $key) {
+        if (! empty($args[$key]) && is_string($args[$key])) {
+            $login = trim(wp_unslash($args[$key]));
+            break;
+        }
+    }
+    if ($login === '' || empty($args['user_password'])) {
+        return;
+    }
+    $user = is_email($login) ? get_user_by('email', $login) : false;
+    $user = $user ?: get_user_by('login', $login);
+    if (! $user || ! wp_check_password($args['user_password'], $user->user_pass, $user->ID)) {
+        return;
+    }
+    if (! xfusion_login_has_company_or_is_admin($user)) {
+        UM()->form()->errors['user_password'] = XFUSION_NO_COMPANY_MESSAGE;
+    }
+}, 999);
+
 add_filter('login_message', function ($message) {
     if (isset($_GET['xfusion_no_company'])) {
         $message .= '<div id="login_error">' . esc_html(XFUSION_NO_COMPANY_MESSAGE) . '</div>';
