@@ -15,6 +15,7 @@ $xfusion_include_files = [
     'security-hardening.php',
     'ssl-notice.php',
     'wp-sso.php',
+    'no-company-login.php',
     'schema-check-admin.php',
     'admin-overview.php',
     'core-operating-objects-shortcode.php',
