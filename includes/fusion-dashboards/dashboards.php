@@ -69,6 +69,21 @@ add_action('template_redirect', static function (): void {
     );
 }, 0);
 
+/**
+ * Menu path for a nav item, with a trailing slash, or '' when it has no URL.
+ */
+function xfd_menu_item_path(object $item): string
+{
+    $url = (string) ($item->url ?? '');
+    if ($url === '' || $url === '#') {
+        return '';
+    }
+    $path = wp_parse_url($url, PHP_URL_PATH);
+
+    return is_string($path) ? trailingslashit('/' . ltrim($path, '/')) : '';
+}
+
+// Late, so this runs after the menu widget marks parents as having children.
 add_filter('wp_nav_menu_objects', static function ($items) {
     if (xfd_is_super_admin() || ! is_array($items)) {
         return $items;
@@ -76,14 +91,82 @@ add_filter('wp_nav_menu_objects', static function ($items) {
     $blocked = xfd_paths();
     $kept = [];
     foreach ($items as $item) {
-        $path = trailingslashit('/' . ltrim((string) wp_parse_url((string) ($item->url ?? ''), PHP_URL_PATH), '/'));
-        if (! in_array($path, $blocked, true)) {
+        if (! in_array(xfd_menu_item_path($item), $blocked, true)) {
             $kept[] = $item;
         }
     }
 
+    $parentsWithChildren = [];
+    foreach ($kept as $item) {
+        $parent = (int) ($item->menu_item_parent ?? 0);
+        if ($parent > 0) {
+            $parentsWithChildren[$parent] = true;
+        }
+    }
+    foreach ($kept as $item) {
+        if (! empty($parentsWithChildren[(int) $item->ID])) {
+            continue;
+        }
+        // No submenu left (the dashboards were the only children): drop the dropdown marker
+        // Elementor uses to print the .sub-arrow icon.
+        $item->classes = array_values(array_diff((array) ($item->classes ?? []), ['menu-item-has-children']));
+    }
+
     return $kept;
-});
+}, 100);
+
+add_action('wp_head', static function (): void {
+    if (xfd_is_super_admin()) {
+        return;
+    }
+    // Elementor SmartMenus injects .sub-arrow on any item it still treats as a dropdown.
+    echo '<style id="xfd-hide-empty-sub-arrow">li.menu-item:not(:has(ul>li))>.sub-arrow,li.menu-item:not(:has(ul>li))>a>.sub-arrow{display:none!important}</style>';
+}, 100);
+
+add_action('wp_footer', static function (): void {
+    if (xfd_is_super_admin()) {
+        return;
+    }
+    echo <<<'HTML'
+<script id="xfd-hide-empty-sub-arrow">
+(function () {
+  var blocked = {"/executive-dashboard/": 1, "/leadership-dashboard/": 1};
+  function pathOf(href) {
+    try {
+      var path = new URL(href, window.location.origin).pathname;
+      if (path.charAt(0) !== "/") path = "/" + path;
+      if (path.slice(-1) !== "/") path += "/";
+      return path;
+    } catch (e) {
+      return "";
+    }
+  }
+  function clean() {
+    document.querySelectorAll(".elementor-nav-menu a, .elementor-location-header a, .elementor-location-footer a").forEach(function (link) {
+      if (!blocked[pathOf(link.href)]) return;
+      var item = link.closest("li");
+      if (item) item.remove();
+    });
+    document.querySelectorAll(".sub-arrow").forEach(function (arrow) {
+      var item = arrow.closest("li");
+      if (!item || item.querySelector("ul li")) return;
+      arrow.remove();
+      item.classList.remove("menu-item-has-children");
+      item.querySelectorAll(":scope > ul").forEach(function (list) {
+        if (!list.querySelector("li")) list.remove();
+      });
+    });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", clean);
+  } else {
+    clean();
+  }
+  window.addEventListener("load", clean);
+})();
+</script>
+HTML;
+}, 100);
 
 // With company subdomains on, the dashboards are company pages: they stay on <company>.<base>, and
 // the main domain sends people who have a company there, same path and query (administrators exempt).
