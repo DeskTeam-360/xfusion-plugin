@@ -147,8 +147,8 @@ function xfd_executive_shortcode(): string
     if (isset($ctx['error'])) {
         return xfd_message($ctx['error']);
     }
-    if (! $ctx['executive']) {
-        return xfd_message('The Executive Dashboard is available to organization administrators.');
+    if (empty($ctx['admin'])) {
+        return xfd_message('The Executive Dashboard is available to Super Admins only.');
     }
 
     $company = $ctx['company'];
@@ -381,15 +381,12 @@ function xfd_leadership_shortcode(): string
     $all = xfd_conversations($company);
     $leaders = array_values(array_unique(array_map(static fn ($c) => (int) $c['leader_user_id'], $all)));
 
-    if ($ctx['executive']) {
-        $leader = isset($_GET['xfd_leader']) ? absint($_GET['xfd_leader']) : 0;
-        if (! in_array($leader, $leaders, true)) {
-            $leader = in_array($ctx['user'], $leaders, true) ? $ctx['user'] : ($leaders[0] ?? 0);
-        }
-    } elseif (in_array($ctx['user'], $leaders, true)) {
-        $leader = $ctx['user'];
-    } else {
-        return xfd_message('The Leadership Dashboard is available to people who lead 1-on-1s in this organization.');
+    if (empty($ctx['admin'])) {
+        return xfd_message('The Leadership Dashboard is available to Super Admins only.');
+    }
+    $leader = isset($_GET['xfd_leader']) ? absint($_GET['xfd_leader']) : 0;
+    if (! in_array($leader, $leaders, true)) {
+        $leader = in_array($ctx['user'], $leaders, true) ? $ctx['user'] : ($leaders[0] ?? 0);
     }
 
     // What comes out of a pair's conversations is for that pair's leader (and site administrators).

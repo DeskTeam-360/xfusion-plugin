@@ -7,11 +7,11 @@
  * generated on page load and no sample text is shown.
  *
  * Who sees what:
- *   - Executive: WordPress administrators (Super Admin), and the company's owner (Admin Company),
- *     for the company they are in now. Only WordPress administrators can pick another company, and
- *     only on the main domain: on a company's subdomain the company is the one in the address.
- *   - Leadership: the same people (they can pick any leader of the company), and anyone who leads a
- *     1-on-1 pair in their company (they see their own pairs only).
+ *   - Both pages are Super Admin only. That role is the WordPress administrator written by the
+ *     admin user form (wp_usermeta wp_capabilities = administrator). Admin Company and Staff Company
+ *     cannot open either page.
+ *   - A Super Admin can pick any company, and only on the main domain: on a company's subdomain the
+ *     company is the one in the address. On the leadership page they can pick any leader.
  *
  * @package XFusion
  */
@@ -25,6 +25,65 @@ function xfd_paths(): array
 {
     return ['/executive-dashboard/', '/leadership-dashboard/'];
 }
+
+/** Super Admin from the admin user form: WordPress administrator (manage_options). */
+function xfd_is_super_admin(): bool
+{
+    return is_user_logged_in() && current_user_can('manage_options');
+}
+
+function xfd_request_is_dashboard(): bool
+{
+    $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $path = trailingslashit((string) wp_parse_url($uri, PHP_URL_PATH));
+
+    return in_array($path, xfd_paths(), true);
+}
+
+// Both dashboard URLs, and the menu items that point at them, are Super Admin only.
+add_action('template_redirect', static function (): void {
+    if (! xfd_request_is_dashboard()) {
+        return;
+    }
+    if (! defined('DONOTCACHEPAGE')) {
+        define('DONOTCACHEPAGE', true);
+    }
+    nocache_headers();
+    do_action('litespeed_control_set_nocache', 'fusion dashboard access');
+
+    if (xfd_is_super_admin()) {
+        return;
+    }
+    if (! is_user_logged_in()) {
+        $back = function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host() && function_exists('xfusion_tenant_current_url')
+            ? xfusion_tenant_current_url()
+            : home_url(add_query_arg([]));
+        wp_safe_redirect(wp_login_url($back));
+        exit;
+    }
+
+    wp_die(
+        'These dashboards are available to Super Admins only.',
+        'Super Admin only',
+        ['response' => 403]
+    );
+}, 0);
+
+add_filter('wp_nav_menu_objects', static function ($items) {
+    if (xfd_is_super_admin() || ! is_array($items)) {
+        return $items;
+    }
+    $blocked = xfd_paths();
+    $kept = [];
+    foreach ($items as $item) {
+        $path = trailingslashit('/' . ltrim((string) wp_parse_url((string) ($item->url ?? ''), PHP_URL_PATH), '/'));
+        if (! in_array($path, $blocked, true)) {
+            $kept[] = $item;
+        }
+    }
+
+    return $kept;
+});
 
 // With company subdomains on, the dashboards are company pages: they stay on <company>.<base>, and
 // the main domain sends people who have a company there, same path and query (administrators exempt).
@@ -72,23 +131,25 @@ function xfd_context(): array
     global $wpdb;
 
     $uid = (int) get_current_user_id();
-    if ($uid < 1) {
-        return ['error' => 'Please sign in to see this dashboard.'];
+    if (! xfd_is_super_admin()) {
+        return ['error' => 'These dashboards are available to Super Admins only.'];
     }
-
-    $admin = current_user_can('manage_options');
 
     $company = function_exists('xfusion_current_company_id') ? (int) xfusion_current_company_id($uid) : (int) get_user_meta($uid, 'company', true);
     $onCompanyHost = function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host();
-    if ($admin && $onCompanyHost) {
+    if ($onCompanyHost) {
         // On a company's subdomain the address decides the company; no picker, ?xfd_company is ignored.
         $hostCompany = xfusion_company_by_slug(xfusion_tenant_slug_from_host());
         $company = $hostCompany !== null ? (int) $hostCompany['id'] : 0;
-    } elseif ($admin && isset($_GET['xfd_company'])) {
+    } elseif (isset($_GET['xfd_company'])) {
         $company = absint($_GET['xfd_company']);
     }
+    // A Super Admin does not have to belong to a company. Open the first one so the picker can switch.
+    if ($company < 1 && ! $onCompanyHost) {
+        $company = (int) $wpdb->get_var("SELECT id FROM {$wpdb->prefix}companies ORDER BY title ASC LIMIT 1");
+    }
     if ($company < 1) {
-        return ['error' => 'Your account is not linked to an organization yet.'];
+        return ['error' => 'No organization is available yet.'];
     }
 
     $slug = xfd_required_slug($company);
@@ -108,9 +169,9 @@ function xfd_context(): array
 
     return [
         'user' => $uid,
-        'admin' => $admin,
-        'picker' => $admin && ! $onCompanyHost,
-        'executive' => $admin || xfusion_user_owns_company($uid, (int) $company),
+        'admin' => true,
+        'picker' => ! $onCompanyHost,
+        'executive' => true,
         'company' => $company,
         'company_name' => (string) $name,
         'period' => $period,
