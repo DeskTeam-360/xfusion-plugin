@@ -40,74 +40,7 @@ function xfd_request_is_dashboard(): bool
     return in_array($path, xfd_paths(), true);
 }
 
-function xfd_menu_item_path(object $item): string
-{
-    return trailingslashit('/' . ltrim((string) wp_parse_url((string) ($item->url ?? ''), PHP_URL_PATH), '/'));
-}
-
-/**
- * Drop the two dashboard links for everyone except a Super Admin.
- * If a parent then has nothing left in its submenu, that dropdown row is removed too,
- * including the .sub-arrow Elementor prints from menu-item-has-children.
- *
- * @param  array<int, object>  $items
- * @return array<int, object>
- */
-function xfd_hide_dashboard_menu_items(array $items): array
-{
-    $blocked = xfd_paths();
-    $kept = [];
-    $droppedChildOf = [];
-    foreach ($items as $item) {
-        if (! is_object($item)) {
-            continue;
-        }
-        if (in_array(xfd_menu_item_path($item), $blocked, true)) {
-            $parent = (int) ($item->menu_item_parent ?? 0);
-            if ($parent > 0) {
-                $droppedChildOf[$parent] = true;
-            }
-            continue;
-        }
-        $kept[] = $item;
-    }
-
-    $changed = true;
-    while ($changed) {
-        $changed = false;
-        $childCount = [];
-        foreach ($kept as $item) {
-            $parent = (int) ($item->menu_item_parent ?? 0);
-            if ($parent > 0) {
-                $childCount[$parent] = ($childCount[$parent] ?? 0) + 1;
-            }
-        }
-        $next = [];
-        foreach ($kept as $item) {
-            $id = (int) $item->ID;
-            $classes = is_array($item->classes ?? null) ? $item->classes : [];
-            $hasKids = ($childCount[$id] ?? 0) > 0;
-            if (! $hasKids) {
-                $item->classes = array_values(array_diff($classes, ['menu-item-has-children']));
-            }
-            // Those two pages were the whole submenu: remove the dropdown, not only its links.
-            if (! $hasKids && ! empty($droppedChildOf[$id])) {
-                $parent = (int) ($item->menu_item_parent ?? 0);
-                if ($parent > 0) {
-                    $droppedChildOf[$parent] = true;
-                }
-                $changed = true;
-                continue;
-            }
-            $next[] = $item;
-        }
-        $kept = $next;
-    }
-
-    return array_values($kept);
-}
-
-// Both dashboard URLs are Super Admin only. The menu filter below runs as well.
+// Both dashboard URLs, and the menu items that point at them, are Super Admin only.
 add_action('template_redirect', static function (): void {
     if (! xfd_request_is_dashboard()) {
         return;
@@ -136,26 +69,21 @@ add_action('template_redirect', static function (): void {
     );
 }, 0);
 
-$xfdHideDashboardMenu = static function ($items) {
+add_filter('wp_nav_menu_objects', static function ($items) {
     if (xfd_is_super_admin() || ! is_array($items)) {
         return $items;
     }
-
-    return xfd_hide_dashboard_menu_items($items);
-};
-// Before WordPress marks parents with menu-item-has-children (that class prints .sub-arrow).
-add_filter('wp_get_nav_menu_items', $xfdHideDashboardMenu, 20);
-// After that class is applied, in case a menu was already built.
-add_filter('wp_nav_menu_objects', $xfdHideDashboardMenu, 20);
-
-add_action('wp_head', static function (): void {
-    if (xfd_is_super_admin()) {
-        return;
+    $blocked = xfd_paths();
+    $kept = [];
+    foreach ($items as $item) {
+        $path = trailingslashit('/' . ltrim((string) wp_parse_url((string) ($item->url ?? ''), PHP_URL_PATH), '/'));
+        if (! in_array($path, $blocked, true)) {
+            $kept[] = $item;
+        }
     }
-    echo '<style id="xfd-hide-empty-sub-arrow">'
-        . '.menu-item-has-children:not(:has(> ul > li)) .sub-arrow{display:none!important}'
-        . '</style>';
-}, 20);
+
+    return $kept;
+});
 
 // With company subdomains on, the dashboards are company pages: they stay on <company>.<base>, and
 // the main domain sends people who have a company there, same path and query (administrators exempt).
