@@ -181,8 +181,8 @@ function xfqbr_render_picker_gate(): string
     function render(qbrs, companies, canCreate) {
         var html = '<h2>Quarterly Business Review™</h2>' +
             '<p class="xqbr-muted">' + (canCreate
-                ? 'Select an existing QBR, or create a new one for a group you lead.'
-                : 'Select a QBR to view. Only leaders of your group can edit or publish it.') + '</p>';
+                ? 'Select an existing QBR, or create a new one for a company group.'
+                : 'Select a QBR to view. Only the company owner can edit or publish it.') + '</p>';
 
         if (qbrs.length === 0) {
             html += '<p class="xqbr-muted">No QBRs yet for your organization' + (canCreate ? ' — create one below.' : '.') + '</p>';

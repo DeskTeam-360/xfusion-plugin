@@ -173,8 +173,8 @@ function xfarr_render_picker_gate(): string
     function render(arrs, groups, canCreate) {
         var html = '<h2>Annual Readiness Review&trade; (ARR)</h2>' +
             '<p class="xarr-muted">' + (canCreate
-                ? 'Select an existing ARR, or start a new one for an organization you lead.'
-                : 'Select an ARR to view. Only leaders of your organization\'s group can edit or publish it.') + '</p>';
+                ? 'Select an existing ARR, or start a new one for your organization.'
+                : 'Select an ARR to view. Only the company owner can edit or publish it.') + '</p>';
 
         if (arrs.length === 0) {
             html += '<p class="xarr-muted">No ARRs yet for your organization' + (canCreate ? ' — start one below.' : '.') + '</p>';

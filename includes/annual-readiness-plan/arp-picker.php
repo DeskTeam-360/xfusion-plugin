@@ -172,8 +172,8 @@ function xfarp_render_picker_gate(): string
     function render(arps, companies, canCreate) {
         var html = '<h2>Annual Readiness Plan™</h2>' +
             '<p class="xar-muted">' + (canCreate
-                ? 'Select an existing ARP, or create a new one for an organization you lead.'
-                : 'Select an ARP to view. Only leaders of your organization\'s group can edit or publish it.') + '</p>';
+                ? 'Select an existing ARP, or create a new one for your organization.'
+                : 'Select an ARP to view. Only the company owner can edit or publish it.') + '</p>';
 
         if (arps.length === 0) {
             html += '<p class="xar-muted">No ARPs yet for your organization' + (canCreate ? ' — create one below.' : '.') + '</p>';

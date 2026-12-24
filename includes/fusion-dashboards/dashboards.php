@@ -7,14 +7,16 @@
  * generated on page load and no sample text is shown.
  *
  * Who sees what:
- *   - Both pages are Super Admin only. That role is the WordPress administrator written by the
- *     admin user form (wp_usermeta wp_capabilities = administrator). Admin Company and Staff Company
- *     cannot open either page.
+ *   - Super Admin can open both pages.
+ *   - Company owner and executive sub-roles can open /executive-dashboard/, /leadership-dashboard/
+ *     and /lms-home-screen/.
+ *   - Leadership sub-role can open /leadership-dashboard/ and /lms-home-screen/.
+ *   - Individual sub-role can open /lms-home-screen/ among those three pages.
  *   - With company subdomains on, both pages live on the company address, the same way as
- *     /annual-readiness-plan/: https://<company>.<base>/executive-dashboard/. A Super Admin who
- *     opens the main-domain URL is signed in on that company host. The company picker moves them
- *     to the chosen company's address. On a company's subdomain the company is the one in the
- *     address. On the leadership page they can pick any leader.
+ *     /annual-readiness-plan/: https://<company>.<base>/executive-dashboard/. Someone who may
+ *     open a dashboard and uses the main-domain URL is signed in on that company host. The
+ *     company picker is Super Admin only. On a company's subdomain the company is the one in
+ *     the address. Company owner, executive and Super Admin can pick any leader.
  *
  * @package XFusion
  */
@@ -32,15 +34,54 @@ function xfd_paths(): array
 /** Super Admin from the admin user form: WordPress administrator (manage_options). */
 function xfd_is_super_admin(): bool
 {
-    return is_user_logged_in() && current_user_can('manage_options');
+    return function_exists('xfusion_is_super_admin')
+        ? xfusion_is_super_admin()
+        : (is_user_logged_in() && current_user_can('manage_options'));
+}
+
+function xfd_request_dashboard_path(): string
+{
+    $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $path = trailingslashit('/' . ltrim((string) wp_parse_url($uri, PHP_URL_PATH), '/'));
+    foreach (xfd_paths() as $dashboardPath) {
+        if ($path === $dashboardPath || str_ends_with($path, $dashboardPath)) {
+            return $dashboardPath;
+        }
+    }
+
+    return '';
+}
+
+function xfd_can_open_dashboard(string $path): bool
+{
+    return function_exists('xfusion_sub_role_can_open_dashboard_path')
+        && xfusion_sub_role_can_open_dashboard_path($path);
+}
+
+function xfd_can_open_current_dashboard(): bool
+{
+    $path = xfd_request_dashboard_path();
+
+    return $path !== '' && xfd_can_open_dashboard($path);
+}
+
+/** Dashboard paths this signed-in person may not open. */
+function xfd_blocked_paths(): array
+{
+    $blocked = [];
+    foreach (xfd_paths() as $path) {
+        if (! function_exists('xfusion_sub_role_can_open_dashboard_path')
+            || ! xfusion_sub_role_can_open_dashboard_path($path)) {
+            $blocked[] = $path;
+        }
+    }
+
+    return $blocked;
 }
 
 function xfd_request_is_dashboard(): bool
 {
-    $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
-    $path = trailingslashit((string) wp_parse_url($uri, PHP_URL_PATH));
-
-    return in_array($path, xfd_paths(), true);
+    return xfd_request_dashboard_path() !== '';
 }
 
 /** Valid company subdomain label for $companyId, or '' when it cannot be used as a host. */
@@ -91,9 +132,9 @@ function xfd_request_company_slug(): string
 }
 
 /**
- * With company subdomains on, a Super Admin who opens /executive-dashboard/ or
- * /leadership-dashboard/ on the main domain is handed over to the company address, same path
- * and query, the same way /annual-readiness-plan/ already works for company pages.
+ * With company subdomains on, someone who may open /executive-dashboard/ or
+ * /leadership-dashboard/ and uses the main domain is handed over to the company address, same
+ * path and query, the same way /annual-readiness-plan/ already works for company pages.
  */
 function xfd_maybe_redirect_to_company_host(): void
 {
@@ -129,7 +170,6 @@ function xfd_maybe_redirect_to_company_host(): void
     exit;
 }
 
-// Both dashboard URLs, and the menu items that point at them, are Super Admin only.
 add_action('template_redirect', static function (): void {
     if (! xfd_request_is_dashboard()) {
         return;
@@ -140,11 +180,6 @@ add_action('template_redirect', static function (): void {
     nocache_headers();
     do_action('litespeed_control_set_nocache', 'fusion dashboard access');
 
-    if (xfd_is_super_admin()) {
-        xfd_maybe_redirect_to_company_host();
-
-        return;
-    }
     if (! is_user_logged_in()) {
         $back = function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host() && function_exists('xfusion_tenant_current_url')
             ? xfusion_tenant_current_url()
@@ -153,9 +188,15 @@ add_action('template_redirect', static function (): void {
         exit;
     }
 
+    if (xfd_can_open_current_dashboard()) {
+        xfd_maybe_redirect_to_company_host();
+
+        return;
+    }
+
     wp_die(
-        'These dashboards are available to Super Admins only.',
-        'Super Admin only',
+        'This dashboard is not available for your sub-role.',
+        'Dashboard unavailable',
         ['response' => 403]
     );
 }, 0);
@@ -176,13 +217,24 @@ function xfd_menu_item_path(object $item): string
 
 // Late, so this runs after the menu widget marks parents as having children.
 add_filter('wp_nav_menu_objects', static function ($items) {
-    if (xfd_is_super_admin() || ! is_array($items)) {
+    if (! is_array($items)) {
         return $items;
     }
-    $blocked = xfd_paths();
+    $blocked = xfd_blocked_paths();
+    if ($blocked === []) {
+        return $items;
+    }
     $kept = [];
     foreach ($items as $item) {
-        if (! in_array(xfd_menu_item_path($item), $blocked, true)) {
+        $path = xfd_menu_item_path($item);
+        $isBlocked = false;
+        foreach ($blocked as $blockedPath) {
+            if ($path === $blockedPath || str_ends_with($path, $blockedPath)) {
+                $isBlocked = true;
+                break;
+            }
+        }
+        if (! $isBlocked) {
             $kept[] = $item;
         }
     }
@@ -206,9 +258,9 @@ add_filter('wp_nav_menu_objects', static function ($items) {
     return $kept;
 }, 100);
 
-// Super Admin menu items for the two dashboards point at the company address, not the main domain.
+// Dashboard menu items point at the company address, not the main domain.
 add_filter('wp_nav_menu_objects', static function ($items) {
-    if (! xfd_is_super_admin() || ! is_array($items)
+    if (! is_array($items)
         || ! function_exists('xfusion_tenant_enabled') || ! xfusion_tenant_enabled()
         || ! function_exists('xfusion_tenant_url')) {
         return $items;
@@ -219,8 +271,15 @@ add_filter('wp_nav_menu_objects', static function ($items) {
     }
     foreach ($items as $item) {
         $path = xfd_menu_item_path($item);
-        if (in_array($path, xfd_paths(), true)) {
-            $item->url = xfusion_tenant_url($slug, $path);
+        $dashboardPath = '';
+        foreach (xfd_paths() as $candidate) {
+            if ($path === $candidate || str_ends_with($path, $candidate)) {
+                $dashboardPath = $candidate;
+                break;
+            }
+        }
+        if ($dashboardPath !== '' && xfd_can_open_dashboard($dashboardPath)) {
+            $item->url = xfusion_tenant_url($slug, $dashboardPath);
         }
     }
 
@@ -228,7 +287,7 @@ add_filter('wp_nav_menu_objects', static function ($items) {
 }, 101);
 
 add_action('wp_head', static function (): void {
-    if (xfd_is_super_admin()) {
+    if (xfd_blocked_paths() === []) {
         return;
     }
     // Elementor SmartMenus injects .sub-arrow on any item it still treats as a dropdown.
@@ -236,13 +295,15 @@ add_action('wp_head', static function (): void {
 }, 100);
 
 add_action('wp_footer', static function (): void {
-    if (xfd_is_super_admin()) {
+    $blocked = xfd_blocked_paths();
+    if ($blocked === []) {
         return;
     }
-    echo <<<'HTML'
-<script id="xfd-hide-empty-sub-arrow">
-(function () {
-  var blocked = {"/executive-dashboard/": 1, "/leadership-dashboard/": 1};
+    $blockedJson = wp_json_encode(array_fill_keys($blocked, 1));
+    echo '<script id="xfd-hide-empty-sub-arrow">';
+    echo '(function () {';
+    echo 'var blocked = ' . $blockedJson . ';';
+    echo <<<'JS'
   function pathOf(href) {
     try {
       var path = new URL(href, window.location.origin).pathname;
@@ -253,9 +314,16 @@ add_action('wp_footer', static function (): void {
       return "";
     }
   }
+  function isBlocked(path) {
+    if (blocked[path]) return true;
+    for (var key in blocked) {
+      if (path.length > key.length && path.slice(-key.length) === key) return true;
+    }
+    return false;
+  }
   function clean() {
     document.querySelectorAll(".elementor-nav-menu a, .elementor-location-header a, .elementor-location-footer a").forEach(function (link) {
-      if (!blocked[pathOf(link.href)]) return;
+      if (!isBlocked(pathOf(link.href))) return;
       var item = link.closest("li");
       if (item) item.remove();
     });
@@ -276,16 +344,21 @@ add_action('wp_footer', static function (): void {
   }
   window.addEventListener("load", clean);
 })();
-</script>
-HTML;
+JS;
+    echo '</script>';
 }, 100);
 
 // With company subdomains on, the dashboards are company pages: they stay on <company>.<base>.
-// Super Admins are handed over from the main domain by xfd_maybe_redirect_to_company_host().
+// People who may open a dashboard are handed over from the main domain by xfd_maybe_redirect_to_company_host().
 add_filter('xfusion_tenant_page_allowed', static function ($allowed, $url = '') {
     $path = trailingslashit('/' . ltrim((string) wp_parse_url((string) $url, PHP_URL_PATH), '/'));
+    foreach (xfd_paths() as $dashboardPath) {
+        if ($path === $dashboardPath || str_ends_with($path, $dashboardPath)) {
+            return true;
+        }
+    }
 
-    return $allowed || in_array($path, xfd_paths(), true);
+    return $allowed;
 }, 10, 2);
 
 /** The company subdomain label this person must use for the dashboards, '' when no such rule applies. */
@@ -307,7 +380,7 @@ add_action('template_redirect', static function (): void {
         return;
     }
     $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
-    if (! in_array(trailingslashit((string) wp_parse_url($uri, PHP_URL_PATH)), xfd_paths(), true)) {
+    if (! xfd_request_is_dashboard()) {
         return;
     }
     $slug = xfd_required_slug((int) xfusion_current_company_id(get_current_user_id()));
@@ -321,27 +394,29 @@ add_action('template_redirect', static function (): void {
 /**
  * @return array{error:string}|array{user:int,admin:bool,executive:bool,company:int,company_name:string,period:array}
  */
-function xfd_context(): array
+function xfd_context(string $dashboardPath = ''): array
 {
     global $wpdb;
 
     $uid = (int) get_current_user_id();
-    if (! xfd_is_super_admin()) {
-        return ['error' => 'These dashboards are available to Super Admins only.'];
+    $path = $dashboardPath !== '' ? trailingslashit('/' . ltrim($dashboardPath, '/')) : xfd_request_dashboard_path();
+    if ($path === '' || ! xfd_can_open_dashboard($path)) {
+        return ['error' => 'This dashboard is not available for your sub-role.'];
     }
 
+    $isAdmin = xfd_is_super_admin();
     $company = function_exists('xfusion_current_company_id') ? (int) xfusion_current_company_id($uid) : (int) get_user_meta($uid, 'company', true);
     $onCompanyHost = function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host();
     if ($onCompanyHost) {
         // On a company's subdomain the address decides the company; ?xfd_company is ignored.
-        // The picker still shows, and changing it opens that company's subdomain.
+        // The Super Admin picker still shows, and changing it opens that company's subdomain.
         $hostCompany = xfusion_company_by_slug(xfusion_tenant_slug_from_host());
         $company = $hostCompany !== null ? (int) $hostCompany['id'] : 0;
-    } elseif (isset($_GET['xfd_company'])) {
+    } elseif ($isAdmin && isset($_GET['xfd_company'])) {
         $company = absint($_GET['xfd_company']);
     }
     // A Super Admin does not have to belong to a company. Open the first one so the picker can switch.
-    if ($company < 1 && ! $onCompanyHost) {
+    if ($company < 1 && $isAdmin && ! $onCompanyHost) {
         $company = (int) $wpdb->get_var("SELECT id FROM {$wpdb->prefix}companies ORDER BY title ASC LIMIT 1");
     }
     if ($company < 1) {
@@ -363,11 +438,13 @@ function xfd_context(): array
     $asked = isset($_GET['xfd_period']) ? sanitize_text_field(wp_unslash($_GET['xfd_period'])) : '';
     $period = array_column($options, null, 'key')[$asked] ?? $options[0];
 
+    $subRole = function_exists('xfusion_sub_role') ? xfusion_sub_role($uid) : 'individual';
+
     return [
         'user' => $uid,
-        'admin' => true,
-        'picker' => true,
-        'executive' => true,
+        'admin' => $isAdmin,
+        'picker' => $isAdmin,
+        'executive' => $isAdmin || in_array($subRole, ['company_owner', 'executive'], true),
         'company' => $company,
         'company_name' => (string) $name,
         'period' => $period,

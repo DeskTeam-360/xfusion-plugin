@@ -239,7 +239,7 @@ function xfirr_render_picker_gate(): string
 
     function renderNewReviewForm(groups) {
         if (!groups.length) {
-            return '<p class="xirr-muted">Only leaders can start a new review. You can open existing reviews on the right if any are assigned to you.</p>';
+            return '<p class="xirr-muted">Only the company owner can start a new review. You can open existing reviews on the right.</p>';
         }
 
         var html = '<p class="xirr-muted">Select a company group and team member, then choose the review year.</p>' +
@@ -346,7 +346,7 @@ function xfirr_render_picker_gate(): string
                 ? 'Start a new annual review for a team member, or open an existing review below.'
                 : (window.XFUSION_IS_WP_ADMIN
                     ? 'Administrator view: reviews are read-only.'
-                    : 'Open an existing review below. Only leaders of your group can start or edit reviews.')) + '</p>' +
+                    : 'Open an existing review below. Only the company owner can start or edit reviews.')) + '</p>' +
             '<div class="xfirr-gate-columns">' +
             '<div class="xfirr-gate-col">' +
             '<h3>Start a new review</h3>' +

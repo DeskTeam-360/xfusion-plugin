@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Muat semua modul plugin (bekas WPCode + bridge theme).
+ * Load every plugin module.
  *
  * @package XFusion
  */
@@ -12,6 +12,7 @@ $xfusion_include_files = [
     'company-routes.php',
     'tenant-host.php',
     'tenant-routing.php',
+    'sub-role.php',
     'security-hardening.php',
     'ssl-notice.php',
     'wp-sso.php',

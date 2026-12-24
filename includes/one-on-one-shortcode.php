@@ -106,6 +106,7 @@ add_action('wp_ajax_xfusion_oo_schedule_for_employee', function (): void {
     $meetingLink = esc_url_raw(wp_unslash($_POST['meeting_link'] ?? ''));
     $groupId = (int) ($_POST['group_id'] ?? 0);
     $body = [
+        'user_id' => get_current_user_id(),
         'leader_user_id' => get_current_user_id(),
         'employee_user_id' => $employeeUserId,
         'scheduled_at' => $scheduledAt,

@@ -415,13 +415,21 @@ table.xfw-table select.xfw-input{padding:.35rem .4rem}
 }
 
 /* WordPress administrator viewing someone else's meeting: read-only. */
-#xfoo-wiz[data-user-role="viewer"]::before{content:"Read-only view — you are viewing this meeting as an administrator.";display:block;margin:0 0 1rem;padding:.6rem .9rem;border-radius:8px;background:#fef3c7;color:#92400e;font-weight:600}
+#xfoo-wiz[data-user-role="viewer"]::before,
+#xfoo-wiz[data-user-role="admin"]::before{content:"Read-only view. You can open this meeting, but only the people in it can edit it.";display:block;margin:0 0 1rem;padding:.6rem .9rem;border-radius:8px;background:#fef3c7;color:#92400e;font-weight:600}
 #xfoo-wiz[data-user-role="viewer"] textarea,
+#xfoo-wiz[data-user-role="admin"] textarea,
 #xfoo-wiz[data-user-role="viewer"] input:not([type="button"]),
-#xfoo-wiz[data-user-role="viewer"] select{pointer-events:none;opacity:.85}
+#xfoo-wiz[data-user-role="admin"] input:not([type="button"]),
+#xfoo-wiz[data-user-role="viewer"] select,
+#xfoo-wiz[data-user-role="admin"] select{pointer-events:none;opacity:.85}
 #xfoo-wiz[data-user-role="viewer"] #xfw-save-draft,
+#xfoo-wiz[data-user-role="admin"] #xfw-save-draft,
 #xfoo-wiz[data-user-role="viewer"] #xfw-save-draft-2,
+#xfoo-wiz[data-user-role="admin"] #xfw-save-draft-2,
 #xfoo-wiz[data-user-role="viewer"] #xfw-generate-brief,
-#xfoo-wiz[data-user-role="viewer"] #xfw-generate-synthesis{display:none!important}
+#xfoo-wiz[data-user-role="admin"] #xfw-generate-brief,
+#xfoo-wiz[data-user-role="viewer"] #xfw-generate-synthesis,
+#xfoo-wiz[data-user-role="admin"] #xfw-generate-synthesis{display:none!important}
 CSS;
 }

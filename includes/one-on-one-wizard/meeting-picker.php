@@ -19,11 +19,11 @@ function xfoo_meeting_picker_gate_markup(): string
     return '<div id="xfw-meeting-gate" class="xfw-meeting-gate">' .
         '<div class="xfw-card xfw-gate-card">' .
         '<h2 class="xfw-section-title" style="margin-top:0">Select your 1-on-1 meeting</h2>' .
-        '<p class="xfw-section-desc">Open an existing meeting from <strong>Your meetings</strong>, or schedule a new one if you are a leader.</p>' .
+        '<p class="xfw-section-desc">Open an existing meeting from <strong>Your meetings</strong>, or schedule a new one if you are the company owner.</p>' .
         '<div class="xfw-gate-columns">' .
         '<div class="xfw-gate-col xfw-gate-col-schedule">' .
         '<h3 class="xfw-gate-col-title">Schedule a new meeting</h3>' .
-        '<p class="xfw-muted xfw-gate-col-desc">Leaders: select a company group and team member, then set date and time.</p>' .
+        '<p class="xfw-muted xfw-gate-col-desc">Company owner: select a company group and team member, then set date and time.</p>' .
         '<div id="xfw-gate-pairs"></div>' .
         '<div id="xfw-gate-conversations" class="xfw-hidden"></div>' .
         '</div>' .
@@ -473,6 +473,7 @@ var xfwShowMeetingGate = function () {
 var xfwPickerState = {
     dashboard: null,
     groups: [],
+    canCreate: false,
     meetings: [],
     selectedGroupId: 0,
     selectedGroup: null,
@@ -622,7 +623,7 @@ var xfwRenderAllMeetings = function () {
             '<td>' + xfwEsc(m.counterpart_name || '—') + '</td>' +
             '<td><div class="xfw-meeting-actions">' +
             '<button type="button" class="xfw-badge green xfw-meeting-open-btn" data-open-meeting-id="' + m.id + '">' + btnLabel + '</button>' +
-            ((m.user_role === 'leader' && m.status !== 'completed')
+            ((xfwPickerState.canCreate && m.status !== 'completed')
                 ? '<button type="button" class="xfw-badge red xfw-meeting-delete-btn" data-delete-meeting-id="' + m.id + '">Delete</button>'
                 : '') +
             '</div></td></tr>';
@@ -817,9 +818,7 @@ var xfwRenderGroupPicker = function (groups) {
     }
 
     if (!groups.length) {
-        pairsEl.innerHTML = window.XFUSION_IS_WP_ADMIN
-            ? '<p class="xfw-muted">Administrator view: meetings are read-only. Scheduling is done by each group leader.</p>'
-            : '<p class="xfw-muted">No company groups found. Ask your admin to add you to a Company Group.</p>';
+        pairsEl.innerHTML = '<p class="xfw-muted">You can open meetings on the right. Only the company owner can schedule a new one.</p>';
         return;
     }
 
@@ -966,6 +965,7 @@ window.xfwInitMeetingPicker = function () {
         }
 
         xfwPickerState.dashboard = res.data;
+        xfwPickerState.canCreate = !!res.can_create;
         xfwPickerState.groups = res.data.groups || [];
         xfwPickerState.meetings = window.xfusionFilterByRouteCompany
             ? window.xfusionFilterByRouteCompany(res.data.meetings || [])

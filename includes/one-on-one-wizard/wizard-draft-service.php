@@ -49,7 +49,7 @@ function xfoo_wizard_load_draft_data(int $conversationId, string $scope = 'wizar
         'employee' => is_array($data['employee'] ?? null) ? $data['employee'] : [],
         'leader' => is_array($data['leader'] ?? null) ? $data['leader'] : [],
         'conversation' => is_array($data['conversation'] ?? null) ? $data['conversation'] : [],
-        'your_role' => in_array($role, ['employee', 'leader'], true) ? $role : null,
+        'your_role' => in_array($role, ['employee', 'leader', 'viewer'], true) ? $role : null,
         'last_step' => isset($data['last_step']) ? sanitize_key((string) $data['last_step']) : null,
         'next_conversation' => is_array($data['next_conversation'] ?? null) ? $data['next_conversation'] : null,
     ];
@@ -249,10 +249,13 @@ function xfoo_wizard_current_user_role(int $conversationId = 0): string
         if ((int) ($pair['employee_user_id'] ?? 0) === $uid) {
             return 'employee';
         }
+        if ((int) ($pair['leader_user_id'] ?? 0) > 0 || (int) ($pair['employee_user_id'] ?? 0) > 0) {
+            return current_user_can('manage_options') ? 'admin' : 'viewer';
+        }
     }
 
     $fromRequest = isset($_REQUEST['user_role']) ? sanitize_key(wp_unslash($_REQUEST['user_role'])) : '';
-    if (in_array($fromRequest, ['employee', 'leader'], true)) {
+    if (in_array($fromRequest, ['employee', 'leader', 'viewer'], true)) {
         return $fromRequest;
     }
 
@@ -260,7 +263,5 @@ function xfoo_wizard_current_user_role(int $conversationId = 0): string
         return 'admin';
     }
 
-    $fromFilter = apply_filters('xfoo_wizard_user_role', 'employee', $uid);
-
-    return in_array($fromFilter, ['employee', 'leader', 'admin'], true) ? $fromFilter : 'employee';
+    return 'viewer';
 }

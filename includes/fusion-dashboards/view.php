@@ -164,12 +164,12 @@ function xfd_sample_signals(array $rows, string $icon, string $class): string
 function xfd_executive_shortcode(): string
 {
     xfd_no_cache();
-    $ctx = xfd_context();
+    $ctx = xfd_context('/executive-dashboard/');
     if (isset($ctx['error'])) {
         return xfd_message($ctx['error']);
     }
-    if (empty($ctx['admin'])) {
-        return xfd_message('The Executive Dashboard is available to Super Admins only.');
+    if (empty($ctx['executive'])) {
+        return xfd_message('The Executive Dashboard is not available for your sub-role.');
     }
 
     $company = $ctx['company'];
@@ -390,7 +390,7 @@ function xfd_executive_shortcode(): string
 function xfd_leadership_shortcode(): string
 {
     xfd_no_cache();
-    $ctx = xfd_context();
+    $ctx = xfd_context('/leadership-dashboard/');
     if (isset($ctx['error'])) {
         return xfd_message($ctx['error']);
     }
@@ -402,16 +402,17 @@ function xfd_leadership_shortcode(): string
     $all = xfd_conversations($company);
     $leaders = array_values(array_unique(array_map(static fn ($c) => (int) $c['leader_user_id'], $all)));
 
-    if (empty($ctx['admin'])) {
-        return xfd_message('The Leadership Dashboard is available to Super Admins only.');
-    }
     $leader = isset($_GET['xfd_leader']) ? absint($_GET['xfd_leader']) : 0;
-    if (! in_array($leader, $leaders, true)) {
-        $leader = in_array($ctx['user'], $leaders, true) ? $ctx['user'] : ($leaders[0] ?? 0);
+    if (! empty($ctx['executive'])) {
+        if (! in_array($leader, $leaders, true)) {
+            $leader = in_array($ctx['user'], $leaders, true) ? $ctx['user'] : ($leaders[0] ?? 0);
+        }
+    } else {
+        $leader = in_array($ctx['user'], $leaders, true) ? $ctx['user'] : 0;
     }
 
-    // What comes out of a pair's conversations is for that pair's leader (and site administrators).
-    $showPairs = $ctx['admin'] || $leader === $ctx['user'];
+    // Pair syntheses stay with that leader, or with company owner, executive and Super Admin.
+    $showPairs = ! empty($ctx['executive']) || $leader === $ctx['user'];
 
     $arp = xfd_arp($company, $period['year']);
     $mine = $leader > 0 ? array_values(array_filter($all, static fn ($c) => (int) $c['leader_user_id'] === $leader)) : [];
