@@ -411,7 +411,7 @@ function xfd_leadership_shortcode(): string
         $leader = in_array($ctx['user'], $leaders, true) ? $ctx['user'] : 0;
     }
 
-    // Pair syntheses stay with that leader, or with company owner, executive and Super Admin.
+    // Pair syntheses stay with that leader, or with company owner and executive.
     $showPairs = ! empty($ctx['executive']) || $leader === $ctx['user'];
 
     $arp = xfd_arp($company, $period['year']);

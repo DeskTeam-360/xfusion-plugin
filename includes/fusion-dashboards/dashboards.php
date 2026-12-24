@@ -7,16 +7,16 @@
  * generated on page load and no sample text is shown.
  *
  * Who sees what:
- *   - Super Admin can open both pages.
  *   - Company owner and executive sub-roles can open /executive-dashboard/, /leadership-dashboard/
  *     and /lms-home-screen/.
  *   - Leadership sub-role can open /leadership-dashboard/ and /lms-home-screen/.
  *   - Individual sub-role can open /lms-home-screen/ among those three pages.
+ *   - These three URLs follow the sub-role only. WordPress role does not open a dashboard.
  *   - With company subdomains on, both pages live on the company address, the same way as
  *     /annual-readiness-plan/: https://<company>.<base>/executive-dashboard/. Someone who may
- *     open a dashboard and uses the main-domain URL is signed in on that company host. The
- *     company picker is Super Admin only. On a company's subdomain the company is the one in
- *     the address. Company owner, executive and Super Admin can pick any leader.
+ *     open a dashboard and uses the main-domain URL is signed in on that company host.
+ *     On a company's subdomain the company is the one in the address.
+ *     Company owner and executive can pick any leader.
  *
  * @package XFusion
  */
@@ -215,6 +215,30 @@ function xfd_menu_item_path(object $item): string
     return is_string($path) ? trailingslashit('/' . ltrim($path, '/')) : '';
 }
 
+/** Dashboard path this menu item points at, or '' when it is not a dashboard link. */
+function xfd_menu_item_dashboard_path(object $item): string
+{
+    $path = xfd_menu_item_path($item);
+    $url = strtolower((string) ($item->url ?? ''));
+    $title = strtolower(trim(wp_strip_all_tags((string) ($item->title ?? ''))));
+
+    foreach (xfd_paths() as $dashboardPath) {
+        $slug = trim($dashboardPath, '/');
+        if ($path === $dashboardPath || str_ends_with($path, $dashboardPath) || str_contains($url, $slug)) {
+            return $dashboardPath;
+        }
+    }
+
+    if (str_contains($title, 'executive dashboard')) {
+        return '/executive-dashboard/';
+    }
+    if (str_contains($title, 'leadership dashboard')) {
+        return '/leadership-dashboard/';
+    }
+
+    return '';
+}
+
 // Late, so this runs after the menu widget marks parents as having children.
 add_filter('wp_nav_menu_objects', static function ($items) {
     if (! is_array($items)) {
@@ -226,17 +250,11 @@ add_filter('wp_nav_menu_objects', static function ($items) {
     }
     $kept = [];
     foreach ($items as $item) {
-        $path = xfd_menu_item_path($item);
-        $isBlocked = false;
-        foreach ($blocked as $blockedPath) {
-            if ($path === $blockedPath || str_ends_with($path, $blockedPath)) {
-                $isBlocked = true;
-                break;
-            }
+        $dashboardPath = xfd_menu_item_dashboard_path($item);
+        if ($dashboardPath !== '' && in_array($dashboardPath, $blocked, true)) {
+            continue;
         }
-        if (! $isBlocked) {
-            $kept[] = $item;
-        }
+        $kept[] = $item;
     }
 
     $parentsWithChildren = [];
@@ -270,14 +288,7 @@ add_filter('wp_nav_menu_objects', static function ($items) {
         return $items;
     }
     foreach ($items as $item) {
-        $path = xfd_menu_item_path($item);
-        $dashboardPath = '';
-        foreach (xfd_paths() as $candidate) {
-            if ($path === $candidate || str_ends_with($path, $candidate)) {
-                $dashboardPath = $candidate;
-                break;
-            }
-        }
+        $dashboardPath = xfd_menu_item_dashboard_path($item);
         if ($dashboardPath !== '' && xfd_can_open_dashboard($dashboardPath)) {
             $item->url = xfusion_tenant_url($slug, $dashboardPath);
         }
@@ -287,12 +298,29 @@ add_filter('wp_nav_menu_objects', static function ($items) {
 }, 101);
 
 add_action('wp_head', static function (): void {
-    if (xfd_blocked_paths() === []) {
+    $blocked = xfd_blocked_paths();
+    if ($blocked === []) {
         return;
     }
+    $css = 'li.menu-item:not(:has(ul>li))>.sub-arrow,li.menu-item:not(:has(ul>li))>a>.sub-arrow{display:none!important}';
+    foreach ($blocked as $path) {
+        $slug = trim($path, '/');
+        $css .= 'li:has(> a[href*="' . esc_attr($slug) . '"]){display:none!important}';
+    }
     // Elementor SmartMenus injects .sub-arrow on any item it still treats as a dropdown.
-    echo '<style id="xfd-hide-empty-sub-arrow">li.menu-item:not(:has(ul>li))>.sub-arrow,li.menu-item:not(:has(ul>li))>a>.sub-arrow{display:none!important}</style>';
+    echo '<style id="xfd-hide-empty-sub-arrow">' . $css . '</style>';
 }, 100);
+
+// Logged-in menus differ by sub-role, so a cached page must not reuse another person's menu.
+add_action('template_redirect', static function (): void {
+    if (! is_user_logged_in() || is_admin()) {
+        return;
+    }
+    if (! defined('DONOTCACHEPAGE')) {
+        define('DONOTCACHEPAGE', true);
+    }
+    nocache_headers();
+}, 0);
 
 add_action('wp_footer', static function (): void {
     $blocked = xfd_blocked_paths();
@@ -322,10 +350,15 @@ add_action('wp_footer', static function (): void {
     return false;
   }
   function clean() {
-    document.querySelectorAll(".elementor-nav-menu a, .elementor-location-header a, .elementor-location-footer a").forEach(function (link) {
-      if (!isBlocked(pathOf(link.href))) return;
-      var item = link.closest("li");
-      if (item) item.remove();
+    document.querySelectorAll("a[href]").forEach(function (link) {
+      var path = pathOf(link.href);
+      var text = (link.textContent || "").toLowerCase();
+      var blockedLink = isBlocked(path)
+        || (blocked["/executive-dashboard/"] && text.indexOf("executive dashboard") !== -1)
+        || (blocked["/leadership-dashboard/"] && text.indexOf("leadership dashboard") !== -1);
+      if (!blockedLink) return;
+      var item = link.closest("li") || link;
+      item.remove();
     });
     document.querySelectorAll(".sub-arrow").forEach(function (arrow) {
       var item = arrow.closest("li");
@@ -366,7 +399,7 @@ function xfd_required_slug(int $companyId): string
 {
     if (! function_exists('xfusion_tenant_enabled') || ! xfusion_tenant_enabled()
         || ! function_exists('xfusion_sso_ready') || ! xfusion_sso_ready()
-        || ! function_exists('xfusion_company_slug_by_id') || current_user_can('manage_options')) {
+        || ! function_exists('xfusion_company_slug_by_id')) {
         return '';
     }
     $slug = (string) xfusion_company_slug_by_id($companyId);
@@ -444,7 +477,7 @@ function xfd_context(string $dashboardPath = ''): array
         'user' => $uid,
         'admin' => $isAdmin,
         'picker' => $isAdmin,
-        'executive' => $isAdmin || in_array($subRole, ['company_owner', 'executive'], true),
+        'executive' => in_array($subRole, ['company_owner', 'executive'], true),
         'company' => $company,
         'company_name' => (string) $name,
         'period' => $period,

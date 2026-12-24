@@ -12,7 +12,7 @@ and add an entry here. Production runs the commit tagged for the version shown u
 - With company subdomains on, non-administrators can open both dashboards only on their own company's subdomain.
 - With company subdomains on, `/executive-dashboard/` and `/leadership-dashboard/` on the main domain move to the company address (`https://<company>.<base>/executive-dashboard/`), the same pattern as `/annual-readiness-plan/`. Super Admin menu links use that address. The company picker opens the chosen company's subdomain.
 - Layout follows the client's mockups; sections without data show "—" or what they are still waiting for.
-- Sub-role access: every company user can see ARP, QBR, 1-on-1, IRR and ARR. Only the company owner sub-role can add or edit those records. Company owner and executive can open `/executive-dashboard/`, `/leadership-dashboard/` and `/lms-home-screen/`. Leadership can open `/leadership-dashboard/` and `/lms-home-screen/`. Individual can open `/lms-home-screen/`. Super Admin keeps every dashboard.
+- Sub-role access: every company user can see ARP, QBR, 1-on-1, IRR and ARR. Only the company owner sub-role can add or edit those records. Company owner and executive can open `/executive-dashboard/`, `/leadership-dashboard/` and `/lms-home-screen/`. Leadership can open `/leadership-dashboard/` and `/lms-home-screen/`. Individual can open `/lms-home-screen/`. Dashboard access follows that sub-role only. WordPress role does not add an exception.
 - No schema changes.
 
 ## 1.3.0 — not yet on production (1.2.0 is live, commit `6e80cce`)

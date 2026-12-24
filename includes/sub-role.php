@@ -5,7 +5,10 @@
  * Seeing ARP, QBR, 1-on-1, IRR and ARR is open to every signed-in company
  * user. Adding or editing those records is limited to the company_owner
  * sub-role (and Super Admin, who already works across companies).
- * Dashboard pages follow the sub-role; Super Admin keeps every dashboard.
+ * Dashboard pages follow the sub-role only:
+ * company owner and executive open executive, leadership and lms-home-screen;
+ * leadership opens leadership and lms-home-screen;
+ * individual opens lms-home-screen.
  *
  * @package XFusion
  */
@@ -29,9 +32,17 @@ function xfusion_sub_role(?int $userId = null): string
         return 'individual';
     }
 
-    $raw = (string) get_user_meta($userId, XFUSION_SUB_ROLE_META, true);
+    $raw = strtolower(trim((string) get_user_meta($userId, XFUSION_SUB_ROLE_META, true)));
+    $raw = str_replace([' ', '-'], '_', $raw);
+    $aliases = [
+        'companyowner' => 'company_owner',
+        'company_owner' => 'company_owner',
+        'executive' => 'executive',
+        'leadership' => 'leadership',
+        'individual' => 'individual',
+    ];
 
-    return in_array($raw, xfusion_sub_role_slugs(), true) ? $raw : 'individual';
+    return $aliases[$raw] ?? 'individual';
 }
 
 function xfusion_is_super_admin(?int $userId = null): bool
@@ -57,10 +68,6 @@ function xfusion_sub_role_can_edit_modules(?int $userId = null): bool
 
 function xfusion_sub_role_can_open_executive_dashboard(?int $userId = null): bool
 {
-    if (xfusion_is_super_admin($userId)) {
-        return true;
-    }
-
     return in_array(xfusion_sub_role($userId), ['company_owner', 'executive'], true);
 }
 
