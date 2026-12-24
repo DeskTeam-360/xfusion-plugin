@@ -10,6 +10,7 @@ and add an entry here. Production runs the commit tagged for the version shown u
 - Figures come from ARP, QBR, 1-on-1 and course scoring data of the viewer's organization, per quarter.
 - Intelligence sections show the AI syntheses already stored by the QBR and 1-on-1 wizards, each with a link to its source record.
 - With company subdomains on, non-administrators can open both dashboards only on their own company's subdomain.
+- With company subdomains on, `/executive-dashboard/` and `/leadership-dashboard/` on the main domain move to the company address (`https://<company>.<base>/executive-dashboard/`), the same pattern as `/annual-readiness-plan/`. Super Admin menu links use that address. The company picker opens the chosen company's subdomain.
 - Layout follows the client's mockups; sections without data show "—" or what they are still waiting for.
 - No schema changes.
 

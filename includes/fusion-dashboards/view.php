@@ -67,9 +67,30 @@ function xfd_selects(array $ctx, string $class): string
 
     $html = '';
     if ($ctx['picker']) {
-        $html .= '<select class="' . $class . '" name="xfd_company" onchange="' . xfd_go(['xfd_leader', 'xfd_period']) . '">';
-        foreach (xfd_rows("SELECT id, title FROM {$wpdb->prefix}companies ORDER BY title ASC") as $c) {
-            $html .= '<option value="' . (int) $c['id'] . '"' . selected((int) $c['id'], $ctx['company'], false) . '>' . esc_html($c['title']) . '</option>';
+        $tenant = function_exists('xfusion_tenant_enabled') && xfusion_tenant_enabled()
+            && function_exists('xfusion_tenant_url') && function_exists('xfusion_tenant_label_valid');
+        $path = trailingslashit('/' . ltrim((string) wp_parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH), '/'));
+        if (! in_array($path, xfd_paths(), true)) {
+            $path = '/executive-dashboard/';
+        }
+        $onchange = $tenant
+            ? "var o=this.options[this.selectedIndex];if(o.getAttribute('data-url')){window.location.assign(o.getAttribute('data-url'));}"
+            : xfd_go(['xfd_leader', 'xfd_period']);
+        $html .= '<select class="' . $class . '" name="xfd_company" onchange="' . $onchange . '">';
+        $sql = $tenant
+            ? "SELECT id, title, slug FROM {$wpdb->prefix}companies ORDER BY title ASC"
+            : "SELECT id, title FROM {$wpdb->prefix}companies ORDER BY title ASC";
+        foreach (xfd_rows($sql) as $c) {
+            $url = '';
+            if ($tenant) {
+                $slug = (string) ($c['slug'] ?? '');
+                if ($slug !== '' && xfusion_tenant_label_valid($slug)) {
+                    $url = xfusion_tenant_url($slug, $path);
+                }
+            }
+            $html .= '<option value="' . (int) $c['id'] . '"'
+                . ($url !== '' ? ' data-url="' . esc_attr($url) . '"' : '')
+                . selected((int) $c['id'], $ctx['company'], false) . '>' . esc_html($c['title']) . '</option>';
         }
         $html .= '</select>';
     }

@@ -10,8 +10,11 @@
  *   - Both pages are Super Admin only. That role is the WordPress administrator written by the
  *     admin user form (wp_usermeta wp_capabilities = administrator). Admin Company and Staff Company
  *     cannot open either page.
- *   - A Super Admin can pick any company, and only on the main domain: on a company's subdomain the
- *     company is the one in the address. On the leadership page they can pick any leader.
+ *   - With company subdomains on, both pages live on the company address, the same way as
+ *     /annual-readiness-plan/: https://<company>.<base>/executive-dashboard/. A Super Admin who
+ *     opens the main-domain URL is signed in on that company host. The company picker moves them
+ *     to the chosen company's address. On a company's subdomain the company is the one in the
+ *     address. On the leadership page they can pick any leader.
  *
  * @package XFusion
  */
@@ -40,6 +43,92 @@ function xfd_request_is_dashboard(): bool
     return in_array($path, xfd_paths(), true);
 }
 
+/** Valid company subdomain label for $companyId, or '' when it cannot be used as a host. */
+function xfd_valid_company_slug(int $companyId): string
+{
+    if ($companyId < 1 || ! function_exists('xfusion_company_slug_by_id') || ! function_exists('xfusion_tenant_label_valid')) {
+        return '';
+    }
+    $slug = (string) xfusion_company_slug_by_id($companyId);
+
+    return $slug !== '' && xfusion_tenant_label_valid($slug) ? $slug : '';
+}
+
+/**
+ * Company slug the dashboards should use: the host when already on a company subdomain, otherwise
+ * ?xfd_company, the Super Admin's own company, or the first company that has a usable slug.
+ */
+function xfd_request_company_slug(): string
+{
+    if (function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host()
+        && function_exists('xfusion_company_by_slug')) {
+        $hostCompany = xfusion_company_by_slug((string) xfusion_tenant_slug_from_host());
+        if ($hostCompany !== null) {
+            return (string) $hostCompany['slug'];
+        }
+    }
+
+    if (isset($_GET['xfd_company'])) {
+        $fromQuery = xfd_valid_company_slug(absint($_GET['xfd_company']));
+        if ($fromQuery !== '') {
+            return $fromQuery;
+        }
+    }
+
+    if (is_user_logged_in() && function_exists('xfusion_current_company_id')) {
+        $own = xfd_valid_company_slug((int) xfusion_current_company_id(get_current_user_id()));
+        if ($own !== '') {
+            return $own;
+        }
+    }
+
+    global $wpdb;
+    $firstId = (int) $wpdb->get_var(
+        "SELECT id FROM {$wpdb->prefix}companies WHERE slug IS NOT NULL AND slug <> '' ORDER BY title ASC LIMIT 1"
+    );
+
+    return xfd_valid_company_slug($firstId);
+}
+
+/**
+ * With company subdomains on, a Super Admin who opens /executive-dashboard/ or
+ * /leadership-dashboard/ on the main domain is handed over to the company address, same path
+ * and query, the same way /annual-readiness-plan/ already works for company pages.
+ */
+function xfd_maybe_redirect_to_company_host(): void
+{
+    if (! function_exists('xfusion_tenant_enabled') || ! xfusion_tenant_enabled()
+        || ! function_exists('xfusion_sso_ready') || ! xfusion_sso_ready()
+        || ! function_exists('xfusion_tenant_on_company_host')
+        || xfusion_tenant_on_company_host()
+        || ! function_exists('xfusion_tenant_url')) {
+        return;
+    }
+
+    $slug = xfd_request_company_slug();
+    if ($slug === '') {
+        return;
+    }
+
+    $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $path = trailingslashit('/' . ltrim((string) wp_parse_url($uri, PHP_URL_PATH), '/'));
+    $query = [];
+    $rawQuery = (string) wp_parse_url($uri, PHP_URL_QUERY);
+    if ($rawQuery !== '') {
+        parse_str($rawQuery, $query);
+        unset($query['xfd_company']);
+    }
+    $target = xfusion_tenant_url($slug, $path . ($query !== [] ? '?' . http_build_query($query) : ''));
+
+    $handoff = '';
+    if (function_exists('xfusion_tenant_login_target') && is_user_logged_in()) {
+        $handoff = xfusion_tenant_login_target(wp_get_current_user(), $target);
+    }
+
+    wp_safe_redirect($handoff !== '' ? $handoff : $target, 302);
+    exit;
+}
+
 // Both dashboard URLs, and the menu items that point at them, are Super Admin only.
 add_action('template_redirect', static function (): void {
     if (! xfd_request_is_dashboard()) {
@@ -52,6 +141,8 @@ add_action('template_redirect', static function (): void {
     do_action('litespeed_control_set_nocache', 'fusion dashboard access');
 
     if (xfd_is_super_admin()) {
+        xfd_maybe_redirect_to_company_host();
+
         return;
     }
     if (! is_user_logged_in()) {
@@ -115,6 +206,27 @@ add_filter('wp_nav_menu_objects', static function ($items) {
     return $kept;
 }, 100);
 
+// Super Admin menu items for the two dashboards point at the company address, not the main domain.
+add_filter('wp_nav_menu_objects', static function ($items) {
+    if (! xfd_is_super_admin() || ! is_array($items)
+        || ! function_exists('xfusion_tenant_enabled') || ! xfusion_tenant_enabled()
+        || ! function_exists('xfusion_tenant_url')) {
+        return $items;
+    }
+    $slug = xfd_request_company_slug();
+    if ($slug === '') {
+        return $items;
+    }
+    foreach ($items as $item) {
+        $path = xfd_menu_item_path($item);
+        if (in_array($path, xfd_paths(), true)) {
+            $item->url = xfusion_tenant_url($slug, $path);
+        }
+    }
+
+    return $items;
+}, 101);
+
 add_action('wp_head', static function (): void {
     if (xfd_is_super_admin()) {
         return;
@@ -168,8 +280,8 @@ add_action('wp_footer', static function (): void {
 HTML;
 }, 100);
 
-// With company subdomains on, the dashboards are company pages: they stay on <company>.<base>, and
-// the main domain sends people who have a company there, same path and query (administrators exempt).
+// With company subdomains on, the dashboards are company pages: they stay on <company>.<base>.
+// Super Admins are handed over from the main domain by xfd_maybe_redirect_to_company_host().
 add_filter('xfusion_tenant_page_allowed', static function ($allowed, $url = '') {
     $path = trailingslashit('/' . ltrim((string) wp_parse_url((string) $url, PHP_URL_PATH), '/'));
 
@@ -221,7 +333,8 @@ function xfd_context(): array
     $company = function_exists('xfusion_current_company_id') ? (int) xfusion_current_company_id($uid) : (int) get_user_meta($uid, 'company', true);
     $onCompanyHost = function_exists('xfusion_tenant_on_company_host') && xfusion_tenant_on_company_host();
     if ($onCompanyHost) {
-        // On a company's subdomain the address decides the company; no picker, ?xfd_company is ignored.
+        // On a company's subdomain the address decides the company; ?xfd_company is ignored.
+        // The picker still shows, and changing it opens that company's subdomain.
         $hostCompany = xfusion_company_by_slug(xfusion_tenant_slug_from_host());
         $company = $hostCompany !== null ? (int) $hostCompany['id'] : 0;
     } elseif (isset($_GET['xfd_company'])) {
@@ -253,7 +366,7 @@ function xfd_context(): array
     return [
         'user' => $uid,
         'admin' => true,
-        'picker' => ! $onCompanyHost,
+        'picker' => true,
         'executive' => true,
         'company' => $company,
         'company_name' => (string) $name,
